@@ -580,15 +580,15 @@ class Tray:
 
     def _level_display(self):
         """(label, pixmaps) for show_level: text next to the icon where the
-        host shows it, otherwise the number drawn as the icon. Until the
-        host is known, and without cairo, only the label."""
+        host shows it, otherwise the icon and the number drawn together.
+        Until the host is known, and without cairo, only the label."""
         status = self.status
         if not status.get("show_level") or "level" not in status or status.get("config_error"):
             return "", []
         text = str(shown_level(status))
         if self._host is not None and not trayicon.label_host(self._host):
             colour, outline = trayicon.colours(self._host)
-            pixmaps = trayicon.pixmaps(text, colour, outline)
+            pixmaps = trayicon.pixmaps(text, icon_name(status), colour, outline)
             if pixmaps:
                 return "", pixmaps
         return f"{text}%", []
@@ -652,7 +652,7 @@ class Tray:
             "Status": ("s", "Active"),
             "WindowId": ("i", 0),
             # Hosts prefer a named icon to a pixmap, so the name goes while
-            # the number is drawn.
+            # the level is drawn.
             "IconName": ("s", "" if self._pixmaps else self._icon or icon_name(self.status)),
             "IconPixmap": ("a(iiay)", self._pixmaps),
             "OverlayIconName": ("s", ""),

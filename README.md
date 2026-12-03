@@ -182,9 +182,12 @@ pause.
 
 *Show the percentage* (`[tray] show_level`) puts the level on the panel.
 GNOME's AppIndicator extension and Ayatana indicators show it next to the
-icon. Plasma, XFCE, Cinnamon, LXQt, waybar and other hosts show icons only,
-so there the number is drawn as the icon, in the colour of Plasma's panel
-text or, elsewhere, white with a dark outline.
+icon. Plasma, XFCE, Cinnamon, LXQt, waybar and other hosts show only icons,
+and square ones, so there the icon and the number share the square: the
+symbol small in the top left corner, the number in the bottom right, in the
+colour of Plasma's panel text or, elsewhere, white with a dark outline. The
+symbols are GNOME's (Adwaita), drawn with librsvg; without it the number
+stands alone.
 
 The settings window applies every change as you make it. Drag the chart's
 handles to set the levels and the ramp length, and use *Try* to show a level

@@ -1122,7 +1122,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
                   "on GNOME this needs the AppIndicator extension")
         self.show_level_switch = self._switch(lambda v: self._set("tray_show_level", v))
         self._row(grid, 1, "Show the percentage", self.show_level_switch,
-                  "next to the icon on GNOME, as the icon on other desktops")
+                  "next to the icon on GNOME, inside it on other desktops")
         self.presets_entry = Gtk.Entry(width_chars=20)
         self.presets_entry.connect("changed", self._presets_changed)
         self._row(grid, 2, "Pause durations", self.presets_entry,

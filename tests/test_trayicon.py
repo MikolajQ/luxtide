@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 import pathlib
+from unittest import mock
 
 import helpers  # noqa: F401
 from luxtide import tray, trayicon
@@ -67,32 +68,135 @@ class PlasmaColours(unittest.TestCase):
         self.assertEqual(len(trayicon.watched_files("kded6", self.base)), 2)
 
 
+SQUARE = ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+          '<rect width="16" height="16" fill="#2e3436"/></svg>')
+
+
+def opaque(data, size):
+    """(column, row) of every pixel with any alpha."""
+    return {((i // 4) % size, (i // 4) // size) for i in range(0, len(data), 4) if data[i]}
+
+
+class Symbols(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.base = pathlib.Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def place(self, folder, name):
+        path = self.base / "icons" / "Adwaita" / folder / "status" / f"{name}.svg"
+        path.parent.mkdir(parents=True)
+        path.write_text(SQUARE)
+        return str(path)
+
+    def test_adwaita_layouts(self):
+        new = self.place("symbolic", "weather-clear-symbolic")
+        old = self.place("scalable", "daytime-sunset-symbolic")
+        dirs = (str(self.base / "nothing"), str(self.base))
+        self.assertEqual(trayicon.symbol_file("weather-clear-symbolic", dirs), new)
+        self.assertEqual(trayicon.symbol_file("daytime-sunset-symbolic", dirs), old)
+        self.assertIsNone(trayicon.symbol_file("weather-fog-symbolic", dirs))
+        self.assertIsNone(trayicon.symbol_file("", dirs))
+
+    def test_every_name_the_tray_uses_is_in_adwaita(self):
+        if trayicon.symbol_file("weather-clear-symbolic") is None:
+            self.skipTest("Adwaita is not installed")
+        statuses = [{"config_error": "x"}, {"mode": "paused"}, {"mode": "override"},
+                    {"mode": "auto", "phase": "night"}, {"mode": "auto", "phase": "dawn"},
+                    {"mode": "auto", "phase": "day"},
+                    {"mode": "auto", "phase": "day", "factor": 0.5},
+                    {"mode": "auto", "phase": "dusk"}]
+        for status in statuses:
+            name = tray.icon_name(status)
+            self.assertIsNotNone(trayicon.symbol_file(name), name)
+
+
 @unittest.skipUnless(trayicon.available(), "python-cairo is not installed")
 class Drawing(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.square = pathlib.Path(self.dir.name, "square.svg")
+        self.square.write_text(SQUARE)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
     def test_every_size_in_network_byte_order(self):
         colour = (10, 120, 230)
-        pixmaps = trayicon.pixmaps("54", colour, False)
-        self.assertEqual([p[0] for p in pixmaps], list(trayicon.SIZES))
-        for width, height, data in pixmaps:
-            self.assertEqual(width, height)
-            self.assertEqual(len(data), width * height * 4)
-            opaque = [data[i + 1:i + 4] for i in range(0, len(data), 4) if data[i] == 255]
-            self.assertTrue(opaque, width)
-            self.assertTrue(all(tuple(p) == colour for p in opaque))
-            edges = [data[i:i + 4] for i in range(0, len(data), 4) if 0 < data[i] < 255]
-            for a, r, g, b in edges:      # anti-aliased edges keep the colour,
-                # within what 8-bit premultiplication leaves of it
-                self.assertLessEqual(max(abs(r - 10), abs(g - 120), abs(b - 230)),
-                                     255 // a + 1)
+        for icon in ("", "weather-clear-symbolic"):
+            pixmaps = trayicon.pixmaps("54", icon, colour, False)
+            self.assertEqual([p[0] for p in pixmaps], list(trayicon.SIZES))
+            for width, height, data in pixmaps:
+                self.assertEqual(width, height)
+                self.assertEqual(len(data), width * height * 4)
+                solid = [data[i + 1:i + 4] for i in range(0, len(data), 4) if data[i] == 255]
+                self.assertTrue(solid, width)
+                self.assertTrue(all(tuple(p) == colour for p in solid))
+                edges = [data[i:i + 4] for i in range(0, len(data), 4) if 0 < data[i] < 255]
+                for a, r, g, b in edges:      # anti-aliased edges keep the colour,
+                    # within what 8-bit premultiplication leaves of it
+                    self.assertLessEqual(max(abs(r - 10), abs(g - 120), abs(b - 230)),
+                                         255 // a + 1)
 
     def test_three_digits_fit(self):
         _, _, data = trayicon.render("100", 22, trayicon.WHITE, True)
-        columns = {(i // 4) % 22 for i in range(0, len(data), 4) if data[i]}
-        rows = {(i // 4) // 22 for i in range(0, len(data), 4) if data[i]}
-        self.assertGreater(min(columns), 0)
-        self.assertLess(max(columns), 21)
-        self.assertGreater(min(rows), 0)
-        self.assertLess(max(rows), 21)
+        pixels = opaque(data, 22)
+        self.assertGreater(min(c for c, _ in pixels), 0)
+        self.assertLess(max(c for c, _ in pixels), 21)
+        self.assertGreater(min(r for _, r in pixels), 0)
+        self.assertLess(max(r for _, r in pixels), 21)
+
+    def test_nothing_cut_at_the_edges_with_the_symbol(self):
+        for text in ("5", "54", "100"):
+            for outline in (True, False):
+                for size in trayicon.SIZES:
+                    _, _, data = trayicon.render(text, size, trayicon.WHITE, outline,
+                                                 str(self.square))
+                    edge = [data[i] for i in range(0, len(data), 4)
+                            if (i // 4) % size == size - 1 or (i // 4) // size == size - 1]
+                    self.assertLess(max(edge), 255, (text, outline, size))
+
+    def test_symbol_top_left_number_bottom_right(self):
+        if trayicon._rsvg() is None:
+            self.skipTest("librsvg is not installed")
+        _, _, alone = trayicon.render("54", 22, trayicon.WHITE, False)
+        _, _, both = trayicon.render("54", 22, trayicon.WHITE, False, str(self.square))
+        corner = {(c, r) for c in range(4) for r in range(4)}
+        self.assertFalse(corner & opaque(alone, 22))
+        self.assertEqual(corner & opaque(both, 22), corner)
+        # The number sits low on the right, smaller than alone, with a gap
+        # cut between it and the symbol under it.
+        number = {(c, r) for c, r in opaque(both, 22) if c > 14 and r > 14}
+        self.assertTrue(number)
+        self.assertLess(len(opaque(both, 22) - corner), 22 * 22)
+        rows_alone = {r for _, r in opaque(alone, 22)}
+        self.assertGreater(min(r for _, r in number), min(rows_alone))
+        symbol = round(22 * trayicon.SYMBOL)
+        cut = [(c, r) for c in range(symbol) for r in range(symbol)
+               if both[(r * 22 + c) * 4] == 0]
+        self.assertTrue(cut)
+
+    def test_number_alone_without_librsvg(self):
+        _, _, alone = trayicon.render("54", 22, trayicon.WHITE, True)
+        with mock.patch.object(trayicon, "_rsvg", return_value=None):
+            _, _, without = trayicon.render("54", 22, trayicon.WHITE, True, str(self.square))
+        self.assertEqual(without, alone)
+
+    def test_number_alone_with_a_broken_symbol(self):
+        if trayicon._rsvg() is None:
+            self.skipTest("librsvg is not installed")
+        broken = pathlib.Path(self.dir.name, "broken.svg")
+        broken.write_text("<svg")
+        _, _, alone = trayicon.render("54", 22, trayicon.WHITE, False)
+        with self.assertLogs("luxtide.trayicon", "WARNING"):
+            _, _, drawn = trayicon.render("54", 22, trayicon.WHITE, False, str(broken))
+        self.assertEqual(drawn, alone)
+
+    def test_unknown_icon_draws_the_number_alone(self):
+        self.assertEqual(trayicon.pixmaps("54", "no-such-icon-symbolic", trayicon.WHITE, True),
+                         trayicon.pixmaps("54", "", trayicon.WHITE, True))
 
 
 def bare_tray(status, host):

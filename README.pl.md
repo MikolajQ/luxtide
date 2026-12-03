@@ -125,9 +125,11 @@ przycisk włącza i wyłącza pauzę.
 
 *Show the percentage* (`[tray] show_level`) pokazuje poziom na panelu.
 Rozszerzenie AppIndicator w GNOME i wskaźniki Ayatana wyświetlają go obok
-ikony. Plasma, XFCE, Cinnamon, LXQt, waybar i inne pokazują same ikony, więc
-tam liczba zastępuje ikonę: w kolorze tekstu panelu Plasmy, a gdzie indziej
-biała z ciemną obwódką.
+ikony. Plasma, XFCE, Cinnamon, LXQt, waybar i inne pokazują same ikony, i to
+kwadratowe, więc tam ikona i liczba dzielą kwadrat: symbol mały w lewym
+górnym rogu, liczba w prawym dolnym, w kolorze tekstu panelu Plasmy, a gdzie
+indziej białe z ciemną obwódką. Symbole są z GNOME (Adwaita), rysuje je
+librsvg; bez niej zostaje sama liczba.
 
 **Okno ustawień** stosuje każdą zmianę od razu. Poziomy i długość przejść
 ustawisz, przeciągając uchwyty na wykresie, a *Try* pokaże wybrany poziom na

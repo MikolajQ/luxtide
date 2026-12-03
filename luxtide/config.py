@@ -502,8 +502,8 @@ follow_manual = {_num(cfg.backlight_follow_manual)}
 [tray]
 enabled = {_num(cfg.tray_enabled)}
 # Show the current percentage: next to the icon where the panel shows text
-# (GNOME's AppIndicator extension, Ayatana indicators), elsewhere drawn as
-# the icon itself (Plasma, XFCE, Cinnamon, LXQt, waybar…).
+# (GNOME's AppIndicator extension, Ayatana indicators), elsewhere drawn into
+# the icon, beside a smaller symbol (Plasma, XFCE, Cinnamon, LXQt, waybar…).
 show_level = {_num(cfg.tray_show_level)}
 # Pause durations offered in the menu, in minutes.
 pause_presets = {presets}

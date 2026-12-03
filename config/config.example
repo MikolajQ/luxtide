@@ -100,8 +100,8 @@ follow_manual = yes
 [tray]
 enabled = yes
 # Show the current percentage: next to the icon where the panel shows text
-# (GNOME's AppIndicator extension, Ayatana indicators), elsewhere drawn as
-# the icon itself (Plasma, XFCE, Cinnamon, LXQt, waybar…).
+# (GNOME's AppIndicator extension, Ayatana indicators), elsewhere drawn into
+# the icon, beside a smaller symbol (Plasma, XFCE, Cinnamon, LXQt, waybar…).
 show_level = no
 # Pause durations offered in the menu, in minutes.
 pause_presets = 15, 30, 60, 120
