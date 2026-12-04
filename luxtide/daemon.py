@@ -44,6 +44,9 @@ FOLLOW_START_DELAY = 20       # let the session settle before asking where we ar
 FOLLOW_NETWORK_DELAY = 15     # a new network needs a moment before Wi-Fi scans help
 FOLLOW_MIN_INTERVAL = 600
 ERROR = "io.github.MikolajQ.Luxtide.Error"
+# What OpenSettings may ask the settings window for; nothing else reaches
+# its command line.
+SETTINGS_PAGES = {"": (), "pause": ("--pause",), "locate": ("--locate",)}
 
 INTERFACE_XML = f"""
 <node>
@@ -71,6 +74,9 @@ INTERFACE_XML = f"""
     <method name="EndPreview"/>
     <method name="Reload"/>
     <method name="RefreshWeather"/>
+    <method name="OpenSettings">
+      <arg name="page" type="s" direction="in"/>
+    </method>
     <method name="GetForecast">
       <arg name="fetched_at" type="d" direction="out"/>
       <arg name="points" type="a(xd)" direction="out"/>
@@ -921,6 +927,10 @@ class Daemon:
                 if not self.cfg.weather_enabled:
                     raise RuntimeError("weather is disabled in the settings")
                 self.weather_check(force=True)
+            elif method == "OpenSettings":
+                if args[0] not in SETTINGS_PAGES:
+                    raise ValueError(f"no settings page {args[0]!r}")
+                self.open_settings(*SETTINGS_PAGES[args[0]])
             invocation.return_value(None)
         except ValueError as error:
             invocation.return_dbus_error(f"{ERROR}.InvalidArgs", str(error))

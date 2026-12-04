@@ -22,7 +22,7 @@ jasność, nie wchodzi ci w drogę.
 | **Pogoda** | Opcjonalnie: do 40 % mniej światła przy pełnym zachmurzeniu (do ustawienia), z prognozy [Open-Meteo](https://open-meteo.com). Ku nocy efekt wygasa. |
 | **Monitory i laptopy** | Monitory zewnętrzne przez DDC/CI (`ddcutil`); ekrany laptopów przez GNOME, KDE Plasma albo logind, więc suwak i klawisze pulpitu dalej działają. Bez roota. |
 | **Decydujesz ty** | Ręcznie ustawiony poziom obowiązuje do następnej fazy dnia. Pauza na dowolny czas albo do wybranej godziny. W GNOME i Plasmie klawisze jasności zmieniają ją własnym, drobniejszym krokiem Luxtide. |
-| **Trzy sposoby obsługi** | Ikona w zasobniku, okno ustawień w GTK 4 z krzywą do przeciągania i polecenia `luxtide` oraz `dim`. Wszystko przez jedno API D-Bus. |
+| **Trzy sposoby obsługi** | Ikona w zasobniku albo widżet panelu Plasmy, okno ustawień w GTK 4 z krzywą do przeciągania i polecenia `luxtide` oraz `dim`. Wszystko przez jedno API D-Bus. |
 | **Lokalizacja jednym kliknięciem** | Usługa lokalizacji pulpitu, wyszukiwarka miejscowości albo mapa. Bez nich: miasto odniesienia twojej strefy czasowej. |
 | **Startuje z sesją** | Wpis autostartu XDG dla każdego pulpitu, z systemd albo bez. |
 | **Odporny na kapryśne monitory** | Powtarzane zapisy, ponowne ustawienie po wybudzeniu, wycofanie się, gdy monitor przestaje odpowiadać. Szczegóły: [Why so many writes?](README.md#why-so-many-writes) |
@@ -130,6 +130,14 @@ kwadratowe, więc tam ikona i liczba dzielą kwadrat: symbol mały w lewym
 górnym rogu, liczba w prawym dolnym, w kolorze tekstu panelu Plasmy, a gdzie
 indziej białe z ciemną obwódką. Symbole są z GNOME (Adwaita), rysuje je
 librsvg; bez niej zostaje sama liczba.
+
+**W Plasmie widżet na panelu** pokazuje je po gnome'owemu, obok siebie:
+prawy przycisk na panelu, *Dodaj elementy interfejsu…*, *Luxtide*.
+Kliknięcie otwiera sterowanie (suwak jasności, pauza, ustawienia), kółko
+zmienia jasność o krok, środkowy przycisk przełącza pauzę, jak na ikonie
+w zasobniku; *Hide this icon* w menu zasobnika zostawia sam widżet. To czysty
+QML: demon sam wysyła zmiany, więc widżet niczego nie odpytuje i nie ma
+żadnego timera.
 
 **Okno ustawień** stosuje każdą zmianę od razu. Poziomy i długość przejść
 ustawisz, przeciągając uchwyty na wykresie, a *Try* pokaże wybrany poziom na

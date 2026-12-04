@@ -22,7 +22,7 @@ whenever you set the brightness yourself.
 | **Weather** | Optional: up to 40 % less light under full overcast (adjustable), from an [Open-Meteo](https://open-meteo.com) forecast. Fades out towards night. |
 | **Monitors and laptops** | External monitors over DDC/CI with `ddcutil`; laptop panels through GNOME, KDE Plasma or logind, so the desktop's slider and keys keep working. No root. |
 | **You stay in charge** | A level you set holds until the next phase. Pause for any time or until a time of day. On GNOME and Plasma the brightness keys move in Luxtide's own, finer steps. |
-| **Three ways to use it** | A tray icon, a GTK 4 settings window with a curve you can drag, and the `luxtide` / `dim` commands, all over one D-Bus API. |
+| **Three ways to use it** | A tray icon or a Plasma panel widget, a GTK 4 settings window with a curve you can drag, and the `luxtide` / `dim` commands, all over one D-Bus API. |
 | **Location in one click** | The desktop's location service, a town search or a map. Without any, the reference city of your time zone. |
 | **Starts with the session** | An XDG login entry for every desktop, with or without systemd. |
 | **Built for flaky monitors** | Repeated writes, re-assertion after wake-up, back-off when a monitor stops answering. See [Why so many writes?](#why-so-many-writes) |
@@ -188,6 +188,13 @@ symbol small in the top left corner, the number in the bottom right, in the
 colour of Plasma's panel text or, elsewhere, white with a dark outline. The
 symbols are GNOME's (Adwaita), drawn with librsvg; without it the number
 stands alone.
+
+**On Plasma, a panel widget** shows them the GNOME way, side by side: right
+click the panel, *Add Widgets…*, *Luxtide*. A click opens the controls
+(level slider, pause, settings), scrolling steps, a middle click toggles a
+pause, as on the tray icon; *Hide this icon* in the tray menu then leaves the
+widget alone. It is plain QML: the daemon pushes changes, so it polls
+nothing and runs no timer.
 
 The settings window applies every change as you make it. Drag the chart's
 handles to set the levels and the ramp length, and use *Try* to show a level
@@ -359,6 +366,7 @@ Bus name `io.github.MikolajQ.Luxtide`, object `/io/github/MikolajQ/Luxtide`.
 | `Resume()` | |
 | `Preview(i level)`, `EndPreview()` | a level for ~20 s, renewed by calling again |
 | `Reload()`, `RefreshWeather()` | |
+| `OpenSettings(s page)` | the settings window; `page`: `""`, `"pause"` or `"locate"` |
 | `GetForecast() → (d fetched_at, a(xd) points)` | |
 
 The `Changed(a{sv})` signal carries the same status as `GetStatus`.

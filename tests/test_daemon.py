@@ -76,3 +76,29 @@ class WeatherNeedsALocation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpeningTheSettings(unittest.TestCase):
+    """OpenSettings, which the Plasma widget calls: known pages only."""
+
+    def call(self, page):
+        opened = []
+        replies = []
+        daemon = types.SimpleNamespace(open_settings=lambda *args: opened.append(args))
+        invocation = types.SimpleNamespace(
+            return_value=lambda value: replies.append("ok"),
+            return_dbus_error=lambda name, message: replies.append(name))
+        from gi.repository import GLib
+        Daemon._on_method(daemon, None, None, None, None, "OpenSettings",
+                          GLib.Variant("(s)", (page,)), invocation)
+        return opened, replies
+
+    def test_pages(self):
+        self.assertEqual(self.call(""), ([()], ["ok"]))
+        self.assertEqual(self.call("pause"), ([("--pause",)], ["ok"]))
+        self.assertEqual(self.call("locate"), ([("--locate",)], ["ok"]))
+
+    def test_nothing_else_reaches_the_command_line(self):
+        opened, replies = self.call("--help")
+        self.assertEqual(opened, [])
+        self.assertEqual(replies, ["io.github.MikolajQ.Luxtide.Error.InvalidArgs"])

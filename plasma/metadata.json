@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "The Luxtide authors"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Screen brightness that follows the sun: the level on the panel, the controls in a popup",
+        "Description[pl]": "Jasność ekranu za słońcem: poziom na panelu, sterowanie w okienku",
+        "Icon": "display-brightness",
+        "Id": "io.github.MikolajQ.Luxtide",
+        "License": "MIT",
+        "Name": "Luxtide",
+        "Version": "2.0.0",
+        "Website": "https://github.com/MikolajQ/luxtide"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -4,6 +4,9 @@
 #                       so edits in this checkout take effect immediately
 #   make install        copies into $(DESTDIR)$(PREFIX) for packaging
 #
+# Both also install the Plasma widget (plasma/), which shows the level next to
+# the symbol on the panel; add it with "Add Widgets…" and look for Luxtide.
+#
 # Both install a login entry (XDG autostart), so the daemon starts at the next
 # login on any desktop, with or without systemd. To start it right away:
 #
@@ -19,11 +22,13 @@ LIBDIR = $(PREFIX)/lib/luxtide
 BINS = luxtide dim luxtide-settings
 DESKTOP = io.github.MikolajQ.Luxtide.Settings.desktop
 AUTOSTART = io.github.MikolajQ.Luxtide.desktop
+PLASMOID = io.github.MikolajQ.Luxtide
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 USER_BIN = $(HOME)/.local/bin
 USER_UNITS = $(HOME)/.config/systemd/user
 USER_APPS = $(HOME)/.local/share/applications
 USER_AUTOSTART = $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/autostart
+USER_PLASMOIDS = $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/plasma/plasmoids
 BUILD = $(HERE)/build
 UNIT = luxtide.service
 # The project's former name, cleaned up by install-user.
@@ -57,6 +62,8 @@ install-user: remove-legacy-user $(BUILD)/$(UNIT) $(BUILD)/$(DESKTOP)
 	for bin in $(BINS); do ln -sfn $(HERE)/bin/$$bin $(USER_BIN)/$$bin; done
 	ln -sfn $(BUILD)/$(UNIT) $(USER_UNITS)/$(UNIT)
 	ln -sfn $(BUILD)/$(DESKTOP) $(USER_APPS)/$(DESKTOP)
+	mkdir -p $(USER_PLASMOIDS)
+	ln -sfn $(HERE)/plasma $(USER_PLASMOIDS)/$(PLASMOID)
 	test -e $(USER_AUTOSTART)/$(AUTOSTART) || \
 		sed 's|@BINDIR@|$(USER_BIN)|' data/$(AUTOSTART) > $(USER_AUTOSTART)/$(AUTOSTART)
 	-command -v systemctl >/dev/null && systemctl --user daemon-reload
@@ -65,6 +72,7 @@ uninstall-user:
 	-command -v systemctl >/dev/null && systemctl --user disable --now $(UNIT)
 	for bin in $(BINS); do rm -f $(USER_BIN)/$$bin; done
 	rm -f $(USER_UNITS)/$(UNIT) $(USER_APPS)/$(DESKTOP) $(USER_AUTOSTART)/$(AUTOSTART)
+	rm -f $(USER_PLASMOIDS)/$(PLASMOID)
 
 # Leftovers of a ddc-sun-dimmer install-user; does nothing when there are
 # none. A login entry that was turned off stays off under the new name.
@@ -98,5 +106,9 @@ install:
 	install -d $(DESTDIR)$(SYSCONFDIR)/xdg/autostart
 	sed 's|@BINDIR@|$(PREFIX)/bin|' data/$(AUTOSTART) \
 		> $(DESTDIR)$(SYSCONFDIR)/xdg/autostart/$(AUTOSTART)
+	install -Dm644 plasma/metadata.json \
+		$(DESTDIR)$(PREFIX)/share/plasma/plasmoids/$(PLASMOID)/metadata.json
+	install -Dm644 plasma/contents/ui/main.qml \
+		$(DESTDIR)$(PREFIX)/share/plasma/plasmoids/$(PLASMOID)/contents/ui/main.qml
 	install -Dm644 config/config.example $(DESTDIR)$(PREFIX)/share/doc/luxtide/config.example
 	install -Dm644 LICENSE $(DESTDIR)$(PREFIX)/share/licenses/luxtide/LICENSE
