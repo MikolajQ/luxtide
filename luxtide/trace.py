@@ -1,8 +1,8 @@
-"""TEMPORARY: a detailed trace of the brightness keys on laptops.
+"""A detailed trace of the brightness keys on laptops, on request only.
 
 Written to ~/luxtide-trace-HOST.txt by the daemon of a machine with a
-backlight, to find out why the keys misbehave near the bottom of the range.
-It gets:
+backlight when it runs with --trace or LUXTIDE_TRACE=1. It found why the
+keys misbehaved near the bottom of the range (November 2026). It gets:
 
 - every log record of the daemon, debug ones included, with millisecond
   timestamps (the journal keeps getting the usual info lines only);
@@ -12,7 +12,11 @@ It gets:
   300 ms after every change by the user: the shell's real scale, to set
   against the daemon's idea of it.
 
-To be removed with every call to it once the problem is understood.
+Off by default, because the sampler costs a laptop's battery: it wakes
+the CPU 5 times a second all the time, and 200 times a second for 3 s
+after every key and every write, some 600 wake-ups each (measured: the
+daemon by itself, on a desktop, wakes about once a second). Without it,
+poke() and watch_shell_state() do nothing.
 """
 
 import logging

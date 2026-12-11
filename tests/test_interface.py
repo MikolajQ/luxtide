@@ -284,6 +284,36 @@ class DaemonLogging(unittest.TestCase):
                     handler.close()
 
 
+class TraceOnRequest(unittest.TestCase):
+    """The key trace wakes the CPU 5 times a second: never without asking."""
+
+    def started(self, argv, environ):
+        import os
+        from unittest import mock
+        from luxtide import daemon, trace
+        args = cli.build_parser().parse_args(["daemon", *argv])
+        device = mock.Mock(path="/sys/class/backlight/x")
+        with mock.patch.dict(os.environ, environ), \
+                mock.patch.object(cli, "setup_daemon_logging"), \
+                mock.patch.object(cli.displays, "list_backlights", return_value=[device]), \
+                mock.patch.object(cli.displays, "pick_backlight", return_value=device), \
+                mock.patch.object(trace, "start", return_value=True) as start, \
+                mock.patch.object(daemon, "Daemon"):
+            if "LUXTIDE_TRACE" not in environ:
+                os.environ.pop("LUXTIDE_TRACE", None)
+            args.func(args)
+        return start.called
+
+    def test_off_by_default(self):
+        self.assertFalse(self.started([], {}))
+        self.assertFalse(self.started([], {"LUXTIDE_TRACE": "0"}))
+
+    def test_on_request(self):
+        self.assertTrue(self.started(["--trace"], {}))
+        self.assertTrue(self.started([], {"LUXTIDE_TRACE": "1"}))
+        self.assertFalse(self.started(["--trace", "--dry-run"], {}))
+
+
 class Durations(unittest.TestCase):
     def test_parse_when(self):
         now = dt.datetime(2026, 11, 7, 14, 0).astimezone().timestamp()

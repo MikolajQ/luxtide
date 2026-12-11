@@ -257,6 +257,19 @@ Pełny opis w [wersji angielskiej](README.md#laptops).
 > prawdziwych maszynach. Zgłoszenia mile widziane: wszystko, co potrzebne,
 > zbiera `tools/collect-diagnostics.sh`.
 
+Żeby dokładnie zobaczyć, co robią klawisze jasności, demon może je śledzić:
+każde naciśnięcie, zapis i decyzja oraz surowa wartość ekranu trafiają do
+`~/luxtide-trace-HOST.txt`. Śledzenie odczytuje ekran 5 razy na sekundę, co
+kosztuje baterię, więc działa tylko na żądanie:
+
+```sh
+systemctl --user set-environment LUXTIDE_TRACE=1    # albo: luxtide daemon --trace
+systemctl --user restart luxtide
+```
+
+Kończy się z sesją albo po `systemctl --user unset-environment LUXTIDE_TRACE`
+i ponownym restarcie.
+
 ## Dla zaawansowanych
 
 Po angielsku: [API D-Bus](README.md#d-bus-api),

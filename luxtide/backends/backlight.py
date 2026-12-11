@@ -470,10 +470,11 @@ class GnomeShellMethod:
                     landed = self.model.keys_landed(pending["before"], after,
                                                     pending["presses"], self.eps)
             quiet = self.clock() - pending["last"]
-            log.debug("shell poll: panel %s (raw %s), before %.4f, presses %d, landed %s, "
-                      "quiet %.3f s", None if after is None else f"{after:.4f}",
-                      self.device.read_raw(), pending["before"], pending["presses"], landed,
-                      quiet)
+            if log.isEnabledFor(logging.DEBUG):     # one more sysfs read per poll
+                log.debug("shell poll: panel %s (raw %s), before %.4f, presses %d, "
+                          "landed %s, quiet %.3f s", None if after is None else f"{after:.4f}",
+                          self.device.read_raw(), pending["before"], pending["presses"],
+                          landed, quiet)
             if quiet >= self.SETTLE or (landed and quiet >= self.QUIET):
                 finish(after)
                 return

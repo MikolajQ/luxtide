@@ -460,12 +460,14 @@ def setup_daemon_logging(verbose):
 
 def cmd_daemon(args):
     setup_daemon_logging(args.verbose)
-    if not args.dry_run:
-        # TEMPORARY: trace the brightness keys on laptops (see trace.py).
+    if not args.dry_run and (args.trace or os.environ.get("LUXTIDE_TRACE") == "1"):
+        # Only when asked for: the trace's sampler wakes the CPU 5 times a
+        # second, which costs a laptop's battery (see trace.py).
         from . import trace
         device = displays.pick_backlight(displays.list_backlights())
-        if device is not None:
-            trace.start(str(device.path), args.verbose)
+        if device is not None and trace.start(str(device.path), args.verbose):
+            logging.getLogger("luxtide").info("tracing the brightness keys to %s",
+                                              trace.path())
     from .daemon import Daemon
     return Daemon(dry_run=args.dry_run, tray=not args.no_tray).run()
 
@@ -505,6 +507,9 @@ def build_parser():
     p.add_argument("--dry-run", action="store_true", help="log writes instead of doing them")
     p.add_argument("--no-tray", action="store_true", help="never show a tray icon")
     p.add_argument("-v", "--verbose", action="store_true")
+    p.add_argument("--trace", action="store_true",
+                   help="trace the brightness keys of a laptop to ~/luxtide-trace-HOST.txt "
+                        "(also LUXTIDE_TRACE=1); costs battery")
     p.set_defaults(func=cmd_daemon)
 
     p = sub.add_parser("autostart",

@@ -329,6 +329,19 @@ own offset.
 > modelled on reports from real machines, not yet on a range of them. Reports
 > are welcome: `tools/collect-diagnostics.sh` gathers what is needed.
 
+For a closer look at the brightness keys, the daemon can trace them: every
+key, write and decision, and the panel's raw value, go to
+`~/luxtide-trace-HOST.txt`. The trace reads the panel 5 times a second,
+which costs battery, so it is off unless asked for:
+
+```sh
+systemctl --user set-environment LUXTIDE_TRACE=1    # or: luxtide daemon --trace
+systemctl --user restart luxtide
+```
+
+It ends with the session, or with `systemctl --user unset-environment
+LUXTIDE_TRACE` and another restart.
+
 ## Why so many writes?
 
 DDC/CI writes are not acknowledged. With `--noverify` the exit code of
