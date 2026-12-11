@@ -548,7 +548,7 @@ class Steps(unittest.TestCase):
 class DdcCommand(unittest.TestCase):
     def test_flags(self):
         from luxtide.backends import ddc
-        ddc.ddcutil_major.cache_clear()
+        ddc.forget_version()
         actuator = ddc.DdcActuator(5, DdcSettings(sleep_multiplier=2.0, mccs="2.0"))
         command = actuator.command(ddc.VCP_BRIGHTNESS, 40)
         self.assertEqual(command[1:5], ["--bus", "5", "--noverify", "--sleep-multiplier"])
@@ -558,6 +558,52 @@ class DdcCommand(unittest.TestCase):
         if ddc.ddcutil_major() >= 2:
             self.assertIn("--skip-ddc-checks", command)
             self.assertIn("--syslog=NEVER", command)
+
+    def test_version_asked_again_until_ddcutil_runs(self):
+        from luxtide.backends import ddc
+        ddc.forget_version()
+        self.addCleanup(ddc.forget_version)
+        version = mock.Mock(stdout="ddcutil 2.2.0\n")
+        with mock.patch.object(ddc.subprocess, "run",
+                               side_effect=[FileNotFoundError("ddcutil"), version]) as run:
+            self.assertEqual(ddc.ddcutil_major(), 0)    # not installed yet
+            self.assertEqual(ddc.ddcutil_major(), 2)    # installed meanwhile
+            self.assertEqual(ddc.ddcutil_major(), 2)    # now kept
+        self.assertEqual(run.call_count, 2)
+
+    def test_problem_names_what_is_missing(self):
+        from luxtide.backends import ddc
+        allowed = {"/usr/bin/ddcutil"}
+        exists = {"/dev/i2c-5", "/dev/i2c-6"}
+        with mock.patch.object(ddc.shutil, "which", return_value=None), \
+                mock.patch.object(ddc.os, "access", side_effect=lambda p, m: p in allowed), \
+                mock.patch.object(ddc.os.path, "exists", side_effect=lambda p: p in exists):
+            self.assertEqual(ddc.problem(5), "no access to /dev/i2c-5: "
+                                             "see Requirements in the README")
+            self.assertEqual(ddc.problem(7), "/dev/i2c-7 is missing: "
+                                             "the i2c-dev module is not loaded")
+            allowed.add("/dev/i2c-6")
+            self.assertEqual(ddc.problem(6), "")
+            allowed.clear()
+            self.assertEqual(ddc.problem(6), "ddcutil is not installed")
+
+    def test_failed_write_keeps_its_reason(self):
+        from luxtide.backends import ddc
+        actuator = ddc.DdcActuator(5, DdcSettings(retries=1, settle=0))
+        failed = mock.Mock(returncode=1, stderr="Error: DDC communication failed\n")
+        done = mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(ddc, "ddcutil_major", return_value=2), \
+                mock.patch.object(ddc, "problem", return_value=""), \
+                mock.patch.object(ddc.subprocess, "run", side_effect=[failed, done]):
+            self.assertFalse(actuator.write(40))
+            self.assertEqual(actuator.note, "Error: DDC communication failed")
+            self.assertTrue(actuator.write(40))
+            self.assertEqual(actuator.note, "")
+        with mock.patch.object(ddc, "ddcutil_major", return_value=0), \
+                mock.patch.object(ddc, "problem", return_value="ddcutil is not installed"), \
+                mock.patch.object(ddc.subprocess, "run", side_effect=FileNotFoundError("x")):
+            self.assertFalse(actuator.write(40))
+            self.assertEqual(actuator.error, "ddcutil is not installed")
 
     def test_dry_run_counts_repeats(self):
         from luxtide.backends import ddc

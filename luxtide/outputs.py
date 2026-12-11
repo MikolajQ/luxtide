@@ -189,8 +189,9 @@ class Output:
         self.ok = False
         # A failed write means the hardware state is unknown again.
         self.applied = None
-        log.warning("%s: could not set %d%% (%s), retrying in %d s", self.label,
-                    job.level, job.reason, delay)
+        why = getattr(self.actuator, "error", "")
+        log.warning("%s: could not set %d%% (%s)%s, retrying in %d s", self.label,
+                    job.level, job.reason, f": {why}" if why else "", delay)
 
     # --- power and plugging ------------------------------------------------
 

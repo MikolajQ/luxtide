@@ -77,6 +77,7 @@ Brightness 15 %  (automatic, night)
 
 ```sh
 yay -S luxtide-git        # Arch Linux and derivatives, from the AUR
+yay -S ddcutil            # for external monitors; then restart once
 luxtide autostart         # start now; later logins start it by themselves
 luxtide-settings          # set your location and levels
 ```
@@ -89,7 +90,12 @@ Elsewhere: install the [requirements](#requirements), then
 
 - Linux with a D-Bus session; systemd is optional
 - Python 3.11+, PyGObject and pycairo; GTK 4 for the settings window
-- `ddcutil` for external monitors (user in the `i2c` group, `i2c-dev` loaded)
+- `ddcutil` for external monitors. Its package usually brings the rest: a
+  udev rule that gives the logged-in user access to the graphics card's
+  `/dev/i2c-*` (it applies from the next start of the computer) and the
+  `i2c-dev` module. Where the rule is missing, join the `i2c` group instead.
+  Displays are found without `ddcutil`, so when something is missing
+  `luxtide status` and the settings window say what
 - Laptop panels need nothing extra: writes go through the desktop
   (GNOME 49+, Plasma 6) or through logind, so no root is needed
 - A tray host for the icon: KDE Plasma, XFCE, Cinnamon, waybar and others

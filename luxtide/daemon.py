@@ -351,6 +351,9 @@ class Daemon:
             if kind == "ddc":
                 settings = cfg.ddc_for(key)
                 actuator = DdcActuator(thing.bus, settings, dry_run=self.dry_run)
+                # Found in sysfs, so a missing ddcutil would otherwise show
+                # only as writes that fail.
+                actuator.error = actuator.problem()
             else:
                 settings = None
                 actuator = BacklightActuator(thing, cfg.backlight_method, dry_run=self.dry_run)
@@ -363,6 +366,8 @@ class Daemon:
                                lambda change, o=output: self._user_changed(o, change))
             log.info("controlling %s: %s%s", label, actuator.describe(),
                      "" if output.display.enabled else " (disabled in settings)")
+            if kind == "ddc" and actuator.error:
+                log.warning("%s: %s", label, actuator.error)
             if output.awake:
                 output.on_wake(self.level_now)
         if not self.outputs and initial:

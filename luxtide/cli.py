@@ -212,14 +212,17 @@ def write_direct(level, vcp=None, bus=None):
     status = 0
     name = "contrast" if vcp else "brightness"
     for label, actuator in outputs:
+        why = ""
         if actuator.kind == "ddc":
             delivered, total = actuator.set_vcp(vcp or VCP_BRIGHTNESS, level)
             ok = delivered > 0
             detail = f" ({delivered}/{total} writes went through)"
+            why = "" if ok else f": {actuator.failure()}"
         else:
             ok, detail = actuator.write(level), ""
         print(f"{label}: {name} {level} %{detail}" if ok
-              else f"{label}: could not set {name} {level} %", file=None if ok else sys.stderr)
+              else f"{label}: could not set {name} {level} %{why}",
+              file=None if ok else sys.stderr)
         status = status or (0 if ok else 1)
     return status
 

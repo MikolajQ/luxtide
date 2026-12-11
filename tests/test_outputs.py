@@ -110,6 +110,18 @@ class Writing(unittest.TestCase):
         self.assertEqual(output.retry_after - clock(), 120)   # capped while dimmed
         output.close()
 
+    def test_failure_names_its_reason(self):
+        actuator = FakeActuator(ok=False)
+        actuator.error = "ddcutil is not installed"
+        output, _, clock = make(actuator)
+        with self.assertLogs("luxtide.outputs", "WARNING") as logs:
+            output.ensure(40, clock())
+            wait(actuator, 1)
+        self.assertEqual(logs.output, [
+            "WARNING:luxtide.outputs:Monitor: could not set 40% (change): "
+            "ddcutil is not installed, retrying in 60 s"])
+        output.close()
+
     def test_refresh_only_while_dimmed(self):
         settings = DdcSettings(refresh_minutes=5, restore_level=100)
         output, _, clock = make(settings=settings)

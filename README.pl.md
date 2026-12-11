@@ -79,6 +79,7 @@ Interfejs jest na razie tylko po angielsku.
 
 ```sh
 yay -S luxtide-git        # Arch Linux i pochodne, z AUR
+yay -S ddcutil            # dla monitorów zewnętrznych; potem raz uruchom ponownie
 luxtide autostart         # uruchom teraz; kolejne logowania uruchomią go same
 luxtide-settings          # ustaw lokalizację i poziomy
 ```
@@ -92,8 +93,12 @@ znalazł.
 
 - Linux z sesją D-Bus; systemd jest opcjonalny
 - Python 3.11+, PyGObject i pycairo; GTK 4 dla okna ustawień
-- `ddcutil` dla monitorów zewnętrznych (użytkownik w grupie `i2c`,
-  załadowany moduł `i2c-dev`)
+- `ddcutil` dla monitorów zewnętrznych. Jego pakiet zwykle przynosi resztę:
+  regułę udev, która daje zalogowanemu użytkownikowi dostęp do `/dev/i2c-*`
+  karty graficznej (działa od następnego uruchomienia komputera), i moduł
+  `i2c-dev`. Gdzie reguły brak, wystarczy dołączyć do grupy `i2c`. Ekrany
+  są wykrywane bez `ddcutil`, więc kiedy czegoś brakuje, `luxtide status`
+  i okno ustawień mówią czego
 - Ekrany laptopów nie potrzebują niczego więcej: zapis idzie przez pulpit
   (GNOME 49+, Plasma 6) albo przez logind, bez roota
 - Ikona w zasobniku potrzebuje hosta: KDE Plasma, XFCE, Cinnamon, waybar
