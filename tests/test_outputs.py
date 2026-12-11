@@ -1,6 +1,7 @@
 import threading
 import time
 import unittest
+import unittest.mock
 
 import helpers  # noqa: F401
 from luxtide import outputs
@@ -225,6 +226,40 @@ class BrightnessKeys(unittest.TestCase):
         self.output.last_write = self.clock() - 1
         self.actuator.value = 10
         self.assertIsNone(self.output.check_manual(lambda: 0))
+
+    def test_manual_wait_after_our_write(self):
+        self.assertEqual(self.output.manual_wait(), 0)
+        self.output.last_write = self.clock() - 1
+        self.assertEqual(self.output.manual_wait(), outputs.QUIET_AFTER_WRITE - 1)
+        self.output.awake = False                       # nothing to look at
+        self.assertEqual(self.output.manual_wait(), 0)
+
+    def test_kernel_watch_stops_the_fast_poll(self):
+        self.assertTrue(self.output.wants_fast_poll())
+        self.output.kernel_watch = unittest.mock.Mock()
+        self.assertFalse(self.output.wants_fast_poll())
+        self.output.awake = False           # its lighting up is not reported
+        self.assertTrue(self.output.wants_fast_poll())
+
+    def test_one_recheck_however_many_ask(self):
+        calls = []
+        self.output.recheck_after(4, lambda: calls.append(1))
+        self.output.recheck_after(2, lambda: calls.append(2))
+        timeouts = self.output.scheduler.timeouts
+        self.assertEqual([t for t, _ in timeouts], [4])
+        timeouts[0][1]()
+        self.assertEqual(calls, [1])
+        self.output.recheck_after(3, lambda: calls.append(3))   # free again
+        self.assertEqual(len(timeouts), 2)
+
+    def test_close_cancels_the_recheck_and_the_watch(self):
+        closed = []
+        self.output.kernel_watch = type("W", (), {"close": lambda w: closed.append(1)})()
+        self.output.recheck_after(4, lambda: None)
+        self.output.close()
+        self.assertEqual(closed, [1])
+        self.assertEqual(self.output.scheduler.timeouts, [(None, None)])
+        self.assertIsNone(self.output.kernel_watch)
 
     def test_hold_overrides_target(self):
         self.output.hold_manual(35, time.time() + 600)

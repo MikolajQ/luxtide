@@ -108,6 +108,10 @@ class Output:
         self.desktop_dimmed = False
         self.last_target = None
         self._bursts = []
+        # Backlights: the kernel's notification of writes (KernelNotify),
+        # set by the daemon; None means the panel is read every few seconds.
+        self.kernel_watch = None
+        self._recheck = None
         self.worker = Worker(key, actuator, self._deliver)
         self.worker.start()
 
@@ -250,6 +254,12 @@ class Output:
 
     def close(self):
         self._cancel_bursts()
+        if self._recheck is not None:
+            self.scheduler.cancel(self._recheck)
+            self._recheck = None
+        if self.kernel_watch is not None:
+            self.kernel_watch.close()
+            self.kernel_watch = None
         self.worker.stop()
         close = getattr(self.actuator, "close", None)
         if close:
@@ -268,7 +278,10 @@ class Output:
             return False
         if self.events:
             return not getattr(self.actuator.method, "verified", True)
-        return True
+        # The kernel reports every write to a backlight, but not the panel
+        # lighting up again, after which the level is set anew: while it is
+        # off, the panel is still read every few seconds.
+        return self.kernel_watch is None or not self.awake
 
     def verify(self, idle_ms):
         """For desktops that report user changes: once our level is in place,
@@ -308,6 +321,31 @@ class Output:
         self.applied = None
         return level
 
+    def manual_wait(self):
+        """Seconds before a read of the panel can be taken for the user's
+        doing, 0 when now: right after our own write or a wake-up the panel
+        may still show what came before."""
+        if not self.actuator.readable or self.events or not self.awake or self.applied is None:
+            return 0                      # check_manual has nothing to look at
+        now = self.clock()
+        wait = max(self.last_write + QUIET_AFTER_WRITE - now,
+                   self.wake_time + QUIET_AFTER_WAKE - now, 0)
+        if not wait:
+            queued, running = self.worker.snapshot()
+            if queued or running:
+                wait = 1.0                # our write is on its way
+        return wait
+
+    def recheck_after(self, seconds, callback):
+        """One more look later, however many notifications ask for it."""
+        if self._recheck is not None:
+            return
+
+        def fire():
+            self._recheck = None
+            callback()
+        self._recheck = self.scheduler.timeout(seconds, fire)
+
     def check_manual(self, idle_ms):
         """Level the user set behind our back, or None.
 
@@ -316,11 +354,7 @@ class Output:
         """
         if not self.actuator.readable or self.events or not self.awake or self.applied is None:
             return None
-        now = self.clock()
-        if now - self.last_write < QUIET_AFTER_WRITE or now - self.wake_time < QUIET_AFTER_WAKE:
-            return None
-        queued, running = self.worker.snapshot()
-        if queued or running:
+        if self.manual_wait():
             return None
         value = self.actuator.read()
         if value is None or abs(value - self.applied) <= MANUAL_TOLERANCE:

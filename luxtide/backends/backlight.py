@@ -722,6 +722,65 @@ METHOD_ORDER = ("gnome-shell", "mutter", "kde", "logind", "sysfs")
 DESKTOP_NAMES = (GnomeShellMethod.BUS, MutterMethod.BUS, KdeMethod.BUS)
 
 
+class KernelNotify:
+    """The kernel's word that the panel's backlight was set.
+
+    Every write through the backlight class, by logind, by a helper writing
+    sysfs (LXQt's brightness keys, brightnessctl) or by the firmware's own
+    key handling, ends in sysfs_notify() on "actual_brightness". Waiting for
+    it in the main loop replaces reading the panel every few seconds: no
+    wake-ups while nothing happens, and a change by the keys is seen at once.
+    Seen on a Latitude 5430 (intel_backlight): 7.6 ms after a write through
+    logind, nothing in 5 s without one.
+
+    A change that bypasses the backlight class is not reported, but then
+    "brightness", which is what we read, does not change either. The panel
+    lighting up after the screen was off is not reported: while it is off,
+    the daemon keeps reading it every few seconds.
+    """
+
+    def __init__(self, device, callback, lost=None):
+        from gi.repository import GLib
+        self.device = device
+        self._callback = callback
+        self._lost = lost
+        self._source = None
+        self._fd = os.open(device.path / "actual_brightness", os.O_RDONLY | os.O_CLOEXEC)
+        try:
+            os.read(self._fd, 64)        # until it is read once, poll reports a change
+            self._source = GLib.io_add_watch(self._fd, GLib.PRIORITY_DEFAULT,
+                                             GLib.IOCondition.PRI | GLib.IOCondition.ERR,
+                                             self._ready)
+        except Exception:
+            os.close(self._fd)
+            self._fd = None
+            raise
+
+    def _ready(self, fd, condition):
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.read(fd, 64)              # reading again arms the next notification
+        except OSError as error:
+            log.info("backlight %s: no more change notifications (%s)", self.device.name,
+                     error)
+            self._source = None          # removed by returning False
+            self.close()
+            if self._lost:
+                self._lost()
+            return False
+        self._callback()
+        return True
+
+    def close(self):
+        if self._source is not None:
+            from gi.repository import GLib
+            GLib.source_remove(self._source)
+            self._source = None
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+
+
 class BacklightActuator:
     kind = "backlight"
     readable = True

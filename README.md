@@ -319,8 +319,11 @@ press Luxtide replaces the desktop's 5 % with its own step from the level on
 screen and holds the result until the next phase; the desktop's step shows
 for a moment first (on GNOME about 0.15 s, until the shell has finished its
 own write). A held key, or several quick presses, keeps the desktop's steps. The tray and the settings window then show the held level as
-manual, with *Back to schedule*. Elsewhere the level is read back every few seconds, so the keys
-are respected with the desktop's step. A change made while the session is
+manual, with *Back to schedule*. Elsewhere the kernel reports every write to
+the backlight, whoever makes it, so a change with the keys is taken at once,
+with the desktop's step, and while the screen is on nothing is read in
+between. While it is off, the daemon still looks every few seconds, to
+notice it lighting up; so it does where the kernel cannot report. A change made while the session is
 idle is the desktop's own idle dimming, and the daemon leaves it alone. On a
 laptop with an external monitor, both are controlled at once, each with its
 own offset.

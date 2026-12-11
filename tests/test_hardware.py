@@ -545,6 +545,54 @@ class Steps(unittest.TestCase):
         self.assertEqual(step_level(50, -1, 10, presses=3), 37)
 
 
+class KernelNotifications(unittest.TestCase):
+    """KernelNotify against a plain file standing in for actual_brightness;
+    the real sysfs_notify was checked on a Latitude 5430."""
+
+    def setUp(self):
+        self.fs = FakeSysfs()
+        self.fs.device("intel_backlight", "raw", 96000, 32640)
+        self.device = displays.list_backlights(self.fs.backlight, connectors=[])[0]
+        self.watches = []
+        add = mock.patch.object(GLib, "io_add_watch",
+                                side_effect=lambda fd, prio, cond, cb: self.watches.append(
+                                    (fd, cond, cb)) or len(self.watches))
+        remove = mock.patch.object(GLib, "source_remove")
+        self.add, self.remove = add.start(), remove.start()
+        self.addCleanup(add.stop)
+        self.addCleanup(remove.stop)
+
+    def test_waits_for_priority_events_and_reports_each(self):
+        calls = []
+        watch = backlight.KernelNotify(self.device, lambda: calls.append("written"))
+        fd, condition, ready = self.watches[0]
+        self.assertEqual(condition, GLib.IOCondition.PRI | GLib.IOCondition.ERR)
+        self.assertTrue(ready(fd, GLib.IOCondition.PRI))
+        self.assertTrue(ready(fd, GLib.IOCondition.PRI))
+        self.assertEqual(calls, ["written", "written"])
+        watch.close()
+        self.remove.assert_called_once_with(1)
+        with self.assertRaises(OSError):
+            os.fstat(fd)                                # closed
+
+    def test_a_vanished_device_falls_back(self):
+        calls, lost = [], []
+        watch = backlight.KernelNotify(self.device, lambda: calls.append(1),
+                                       lambda: lost.append(1))
+        fd, _, ready = self.watches[0]
+        with mock.patch.object(backlight.os, "read", side_effect=OSError(19, "No such device")):
+            self.assertFalse(ready(fd, GLib.IOCondition.ERR))
+        self.assertEqual((calls, lost), ([], [1]))
+        self.remove.assert_not_called()                 # GLib drops it on False
+        watch.close()                                   # harmless twice
+
+    def test_no_device_no_watch(self):
+        shutil.rmtree(self.device.path)
+        with self.assertRaises(OSError):
+            backlight.KernelNotify(self.device, lambda: None)
+        self.add.assert_not_called()
+
+
 class DdcCommand(unittest.TestCase):
     def test_flags(self):
         from luxtide.backends import ddc

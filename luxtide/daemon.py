@@ -21,8 +21,8 @@ from . import (BUS_NAME, INTERFACE, OBJECT_PATH, __version__, clamp_level,
                config as config_module, displays, locate, paths, policy, sdnotify,
                trace, weather)
 from .backends import shell_state
-from .backends.backlight import (DESKTOP_NAMES, BacklightActuator, _Bus, _ScaleStore,
-                                 session_idle_ms)
+from .backends.backlight import (DESKTOP_NAMES, BacklightActuator, KernelNotify, _Bus,
+                                 _ScaleStore, session_idle_ms)
 from .backends.ddc import DdcActuator
 from .curve import Schedule
 from .outputs import Output
@@ -34,7 +34,7 @@ POLL_START = 0.5       # just started, maybe before the desktop: catch the panel
 START_WINDOW = 30
 POLL_FAST = 2          # panel state while dimmed: reaction time matters
 POLL_SLOW = 20         # nothing to correct after a wake-up
-POLL_MANUAL = 3        # readable backlights: notice the brightness keys
+POLL_MANUAL = 3        # readable backlights without kernel notifications: notice the keys
 POWER_SCHEMA = "org.gnome.settings-daemon.plugins.power"
 SENSOR_PROXY = "net.hadess.SensorProxy"
 RESCAN_SECONDS = 30
@@ -364,6 +364,7 @@ class Daemon:
             if kind == "backlight" and not self.dry_run:
                 actuator.watch(self.scheduler,
                                lambda change, o=output: self._user_changed(o, change))
+                output.kernel_watch = self._kernel_watch(output)
             log.info("controlling %s: %s%s", label, actuator.describe(),
                      "" if output.display.enabled else " (disabled in settings)")
             if kind == "ddc" and actuator.error:
@@ -545,18 +546,52 @@ class Daemon:
         for output in self.outputs.values():
             if output.events and output.verify(idle):
                 changed = True
-        if self.cfg.backlight_follow_manual and self.schedule is not None:
-            readable = [o for o in self.outputs.values()
-                        if o.actuator.readable and not o.events]
-            if readable:
-                for output in readable:
-                    level = output.check_manual(idle)
-                    if level is not None:
-                        until = policy.resolve_until(policy.NEXT_PHASE, time.time(),
-                                                     self.schedule)
-                        output.hold_manual(level, until)
-                        changed = True
+        # Also where the kernel reports writes: a slow look in case one
+        # went unreported.
+        for output in list(self.outputs.values()):
+            if self._take_manual(output):
+                changed = True
         if changed:
+            self.tick()
+
+    def _take_manual(self, output):
+        """Hold a level the user set behind our back; True when there was one."""
+        if not self.cfg.backlight_follow_manual or self.schedule is None:
+            return False
+        if not output.actuator.readable or output.events:
+            return False
+        level = output.check_manual(lambda: session_idle_ms(self._idle()))
+        if level is None:
+            return False
+        output.hold_manual(level, policy.resolve_until(policy.NEXT_PHASE, time.time(),
+                                                       self.schedule))
+        return True
+
+    def _kernel_watch(self, output):
+        """Have the kernel say when the panel's backlight is written, so that
+        it need not be read every POLL_MANUAL seconds."""
+        def lost():
+            output.kernel_watch = None
+            self._arm_poll()
+        try:
+            return KernelNotify(output.actuator.device,
+                                lambda: self._backlight_written(output), lost)
+        except Exception as error:
+            log.info("%s: no change notifications from the kernel (%s)", output.label, error)
+            return None
+
+    def _backlight_written(self, output):
+        """The kernel reports a write to the panel's backlight: ours, the
+        desktop's, or the brightness keys'."""
+        if self.outputs.get(output.key) is not output:
+            return
+        wait = output.manual_wait()
+        if wait > 0:
+            # Too soon after our write or a wake-up to tell: look once more
+            # when it can be told, or a key pressed now would be missed.
+            output.recheck_after(wait + 0.05, lambda: self._backlight_written(output))
+            return
+        if self._take_manual(output):
             self.tick()
 
     def _idle(self):
