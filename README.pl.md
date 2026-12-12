@@ -21,7 +21,7 @@ jasność, nie wchodzi ci w drogę.
 | **Równo dla oka** | Przejścia mają kształt dobrany pod wzrok, nie pod sprzęt: domyślnie krzywa geometryczna, więc zmierzch nie trzyma pełnej jasności przez godzinę, by potem nagle zgasnąć. |
 | **Pogoda** | Opcjonalnie: do 40 % mniej światła przy pełnym zachmurzeniu (do ustawienia), z prognozy [Open-Meteo](https://open-meteo.com). Ku nocy efekt wygasa. |
 | **Monitory i laptopy** | Monitory zewnętrzne przez DDC/CI (`ddcutil`); ekrany laptopów przez GNOME, KDE Plasma albo logind, więc suwak i klawisze pulpitu dalej działają. Bez roota. |
-| **Podświetlenie klawiatury** | Za dnia wyłączone, w nocy włączone na ostatnio wybranym poziomie, opcjonalnie gaśnie, gdy nie piszesz. Współpracuje z tym, co z podświetleniem robią GNOME i Plasma. |
+| **Podświetlenie klawiatury** | Za dnia wyłączone, w nocy (albo w wybranych godzinach) włączone na ostatnio wybranym poziomie, opcjonalnie gaśnie, gdy nie piszesz. Współpracuje z tym, co z podświetleniem robią GNOME i Plasma. |
 | **Decydujesz ty** | Ręcznie ustawiony poziom obowiązuje do następnej fazy dnia. Pauza na dowolny czas albo do wybranej godziny. W GNOME i Plasmie klawisze jasności zmieniają ją własnym, drobniejszym krokiem Luxtide. |
 | **Trzy sposoby obsługi** | Ikona w zasobniku albo widżet panelu Plasmy, okno ustawień w GTK 4 z krzywą do przeciągania i polecenia `luxtide` oraz `dim`. Wszystko przez jedno API D-Bus. |
 | **Lokalizacja jednym kliknięciem** | Usługa lokalizacji pulpitu, wyszukiwarka miejscowości albo mapa. Bez nich: miasto odniesienia twojej strefy czasowej. |
@@ -34,7 +34,7 @@ jasność, nie wchodzi ci w drogę.
 <tr>
 <td width="50%" valign="top">
 
-**Znajdź moją lokalizację**: usługa lokalizacji pulpitu, wyszukiwarka albo
+**Znajdź moje położenie**: usługa lokalizacji pulpitu, wyszukiwarka albo
 kliknięcie w mapę (OpenStreetMap).
 
 <picture>
@@ -49,15 +49,15 @@ kliknięcie w mapę (OpenStreetMap).
 
 ```text
 $ luxtide status
-Brightness 15 %  (automatic, night)
-  next      16 % at 06:06
-  sun       rise 07:02, set 15:49
-  location  50.0614, 19.9366 (place search: Kraków)
-  weather   cloud cover 100 %, +0 % (updated 18:06)
-  display   DEL DELL P2422H (DP-1): 15 %
-            [ddcutil on /dev/i2c-7]
-  display   Built-in display (amdgpu_bl1): 15 %
-            [amdgpu_bl1 via logind]
+Jasność 15 %  (automatycznie, noc)
+  następnie    16 % o 06:06
+  słońce       wschód 07:02, zachód 15:49
+  położenie    50.0614, 19.9366 (wyszukiwanie miejscowości: Kraków)
+  pogoda       zachmurzenie 100 %, +0 % (aktualizacja 18:06)
+  ekran        DEL DELL P2422H (DP-1): 15 %
+               [ddcutil on /dev/i2c-7]
+  ekran        Built-in display (amdgpu_bl1): 15 %
+               [amdgpu_bl1 via logind]
 ```
 
 </td>
@@ -105,7 +105,7 @@ znalazł.
 - Ikona w zasobniku potrzebuje hosta: KDE Plasma, XFCE, Cinnamon, waybar
   i inne mają go wbudowanego. GNOME potrzebuje rozszerzenia *AppIndicator and
   KStatusNotifierItem Support*.
-- Opcjonalnie: GeoClue dla *Use this computer's location* i libshumate dla
+- Opcjonalnie: GeoClue dla *Użyj położenia tego komputera* i libshumate dla
   mapy w oknie lokalizacji
 
 ## Obsługa
@@ -120,17 +120,17 @@ znalazł.
 | `dim -c 60` | kontrast DDC, jednorazowo (harmonogram nigdy nie zmienia kontrastu) |
 | `luxtide profile 2026-12-21` | krzywa dla wybranego dnia |
 | `luxtide weather` | używana prognoza |
-| `luxtide keyboard on`, `off`, `2` | podświetlenie klawiatury do najbliższego wschodu albo zachodu; `auto` oddaje je słońcu |
+| `luxtide keyboard on`, `off`, `2` | podświetlenie klawiatury do najbliższej planowej zmiany; `auto` oddaje je harmonogramowi |
 | `luxtide-settings` | okno ustawień |
 
-**Menu w zasobniku:** gotowe poziomy, *Pause* z konfigurowalnymi czasami
-oraz *Custom…* na dowolny czas albo do godziny, *Back to schedule*.
-*Brighter*, *Dimmer* i kółko myszy nad ikoną zmieniają jasność o jeden krok:
+**Menu w zasobniku:** gotowe poziomy, *Wstrzymaj* z konfigurowalnymi czasami
+oraz *Własny czas…* na dowolny czas albo do godziny, *Wróć do harmonogramu*.
+*Jaśniej*, *Ciemniej* i kółko myszy nad ikoną zmieniają jasność o jeden krok:
 domyślnie 20 % bieżącego poziomu, co najmniej 1 punkt (`[levels] step`).
 Dzięki temu kroki wyglądają równo, a przy samym dole są drobne. Środkowy
 przycisk włącza i wyłącza pauzę.
 
-*Show the percentage* (`[tray] show_level`) pokazuje poziom na panelu.
+*Pokazuj procent* (`[tray] show_level`) pokazuje poziom na panelu.
 Rozszerzenie AppIndicator w GNOME i wskaźniki Ayatana wyświetlają go obok
 ikony. Plasma, XFCE, Cinnamon, LXQt, waybar i inne pokazują same ikony, i to
 kwadratowe, więc tam ikona i liczba dzielą kwadrat: symbol mały w lewym
@@ -142,19 +142,19 @@ librsvg; bez niej zostaje sama liczba.
 prawy przycisk na panelu, *Dodaj elementy interfejsu…*, *Luxtide*.
 Kliknięcie otwiera sterowanie (suwak jasności, pauza, ustawienia), kółko
 zmienia jasność o krok, środkowy przycisk przełącza pauzę, jak na ikonie
-w zasobniku; *Hide this icon* w menu zasobnika zostawia sam widżet. To czysty
+w zasobniku; *Ukryj tę ikonę* w menu zasobnika zostawia sam widżet. To czysty
 QML: demon sam wysyła zmiany, więc widżet niczego nie odpytuje i nie ma
 żadnego timera.
 
 **Okno ustawień** stosuje każdą zmianę od razu. Poziomy i długość przejść
-ustawisz, przeciągając uchwyty na wykresie, a *Try* pokaże wybrany poziom na
+ustawisz, przeciągając uchwyty na wykresie, a *Wypróbuj* pokaże wybrany poziom na
 ekranach przez kilka sekund.
 
 ## Start przy logowaniu
 
 Wpis autostartu to zwykły wpis XDG, który czytają GNOME, Plasma, XFCE,
 Cinnamon, MATE i LXQt, z systemd albo bez. Jest włączony domyślnie. Wyłączysz
-go przełącznikiem **Start at login** w menu zasobnika lub w oknie ustawień,
+go przełącznikiem **Uruchamiaj po zalogowaniu** w menu zasobnika lub w oknie ustawień,
 w ustawieniach autostartu pulpitu albo poleceniem `luxtide autostart --off`
 (`--on` włącza z powrotem).
 
@@ -191,9 +191,9 @@ czasowej, używane do czasu ustawienia czegoś lepszego, trzyma godziny
 z dokładnością do pół godziny. Pogoda wymaga więcej, dlatego korekta
 pogodowa czeka, aż ustawisz prawdziwą lokalizację.
 
-**Find my location…** w oknie ustawień oferuje trzy sposoby:
+**Znajdź moje położenie…** w oknie ustawień oferuje trzy sposoby:
 
-- **Use this computer's location** pyta GeoClue, usługę lokalizacji pulpitu.
+- **Użyj położenia tego komputera** pyta GeoClue, usługę lokalizacji pulpitu.
   Z Wi-Fi zwykle trafia z dokładnością do kilkudziesięciu metrów; na kablu
   zna tylko przybliżenie z adresu IP i to mówi.
 - **Wyszukiwarka** miejscowości (geokodowanie Open-Meteo) daje środek
@@ -201,7 +201,7 @@ pogodowa czeka, aż ustawisz prawdziwą lokalizację.
 - **Mapa** (OpenStreetMap) pokazuje wynik; kliknięcie przesuwa kropkę
   w dokładne miejsce.
 
-**Keep it up to date** przydaje się w laptopach: demon pyta GeoClue przy
+**Aktualizuj na bieżąco** przydaje się w laptopach: demon pyta GeoClue przy
 starcie, po wybudzeniu i przy zmianie sieci, przyjmuje tylko wyniki
 dokładniejsze niż 3 km i zapisuje dopiero przesunięcia o co najmniej 1 km.
 Bez okna:
@@ -275,17 +275,24 @@ i ponownym restarcie.
 ## Podświetlenie klawiatury
 
 Luxtide może wyłączać podświetlenie klawiatury laptopa o wschodzie słońca i
-włączać je o zachodzie, z przesunięciem do trzech godzin w każdą stronę. W
-nocy włącza je na poziomie ostatnio ustawionym klawiszami, do tego czasu na
-najwyższym. Zmiana klawiszem obowiązuje do najbliższego wschodu albo
-zachodu; w nocy staje się też poziomem na kolejne noce. *Off when idle*
-dodatkowo gasi podświetlenie po zadanym czasie bez pisania i ruchu myszą, do
-pierwszego dotknięcia.
+włączać je o zachodzie, z przesunięciem do trzech godzin w każdą stronę,
+albo w wybranych godzinach (na przykład od 16:00 do 9:00 w ciemnym pokoju).
+Włącza je na poziomie ostatnio ustawionym klawiszami; przy włączeniu funkcji
+przyjmuje poziom, który podświetlenie ma w tej chwili. Zmiana klawiszem
+obowiązuje do najbliższej planowej zmiany; gdy podświetlenie świeci, staje
+się też poziomem na kolejne noce.
+
+*Gaśnie przy bezczynności* dodatkowo gasi podświetlenie po 12 s (do
+zmiany) bez pisania i ruchu myszą, do pierwszego dotknięcia. Ustawione na
+*Automatycznie* działa, chyba że klawiatura robi to już sama: laptopy Della
+podają to w `/sys/class/leds/*::kbd_backlight/stop_timeout` i wtedy Luxtide
+zostawia to im. Innych wygaszeń przez firmware, na przykład ustawionych
+w BIOS-ie, system nie widzi; tam wybierz *Nie*.
 
 Funkcja jest wyłączona, dopóki jej nie włączysz. Gdy usługa wykryje
-podświetlenie klawiatury, raz o to zapyta, z opcją *Don't ask again*.
-Później: okno ustawień, sekcja *Keyboard light*, albo `[keyboard]` w pliku
-konfiguracji.
+podświetlenie klawiatury, raz o to zapyta, z opcją *Nie pytaj więcej*.
+Później: okno ustawień, sekcja *Podświetlenie klawiatury*, albo
+`[keyboard]` w pliku konfiguracji.
 
 Działa każde podświetlenie, które udostępnia UPower
 (`org.freedesktop.UPower.KbdBacklight`, dioda `*::kbd_backlight`), czyli w
@@ -296,7 +303,8 @@ przypadku okno ustawień pisze, że nie znalazło podświetlenia.
 
 Czas bezczynności pochodzi z Muttera w GNOME, a gdzie indziej z protokołu
 Wayland `ext-idle-notify-v1`: Plasma 6, sway, Hyprland, niri i inne. Na X11
-i w kompozytorach bez tego protokołu *Off when idle* nie działa; reszta tak.
+i w kompozytorach bez tego protokołu *Gaśnie przy bezczynności* nie działa;
+reszta tak.
 
 Co trzeba zmienić w pulpicie, żeby nie było konfliktów:
 
@@ -310,6 +318,12 @@ Co trzeba zmienić w pulpicie, żeby nie było konfliktów:
   tym i otwiera tę stronę.
 
 Jak Luxtide rozróżnia zmiany w [wersji angielskiej](README.md#keyboard-light).
+
+## Język
+
+Program mówi po polsku, gdy sesja jest po polsku, a poza tym po angielsku.
+Tłumaczenia są w `po/pl.po` (program) i `po/plasma/pl.po` (widżet Plasmy);
+jak je uaktualnić, opisuje [wersja angielska](README.md#development).
 
 ## Dla zaawansowanych
 

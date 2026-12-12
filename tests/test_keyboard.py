@@ -63,6 +63,34 @@ class Lights(unittest.TestCase):
         self.assertFalse(LightSchedule(oulu).lit(noon))
         self.assertTrue(LightSchedule(oulu, after_sunset=-120, after_sunrise=120).lit(noon))
 
+    def test_set_hours(self):
+        lights = LightSchedule(self.schedule, hours=(18 * 60, 7 * 60 + 30))
+        self.assertTrue(lights.lit(moment("2026-12-12T06:00:00")))
+        self.assertFalse(lights.lit(moment("2026-12-12T07:30:00")))
+        self.assertFalse(lights.lit(moment("2026-12-12T17:59:00")))
+        self.assertTrue(lights.lit(moment("2026-12-12T18:00:00")))
+        self.assertEqual(lights.next_change(moment("2026-12-12T12:00:00")),
+                         moment("2026-12-12T18:00:00"))
+        self.assertEqual(lights.next_change(moment("2026-12-12T23:00:00")),
+                         moment("2026-12-13T07:30:00"))
+
+    def test_set_hours_by_day_and_always(self):
+        lights = LightSchedule(self.schedule, hours=(8 * 60, 16 * 60))
+        self.assertTrue(lights.lit(moment("2026-12-12T12:00:00")))
+        self.assertFalse(lights.lit(moment("2026-12-12T20:00:00")))
+        self.assertEqual(lights.next_change(moment("2026-12-12T20:00:00")),
+                         moment("2026-12-13T08:00:00"))
+        always = LightSchedule(self.schedule, hours=(20 * 60, 20 * 60))
+        self.assertTrue(always.lit(moment("2026-12-12T12:00:00")))
+        self.assertIsNone(always.next_change(moment("2026-12-12T12:00:00")))
+
+    def test_set_hours_across_a_clock_change(self):
+        lights = LightSchedule(self.schedule, hours=(18 * 60, 7 * 60))
+        summer = dt.timezone(dt.timedelta(hours=2))
+        # Europe/Warsaw goes to summer time on 2027-03-28 at 02:00.
+        self.assertEqual(lights.next_change(moment("2027-03-28T01:00:00")),
+                         moment("2027-03-28T07:00:00", summer))
+
     def test_polar_day_and_night(self):
         tromso = Schedule(make_config(base="[location]\nlatitude = 69.65\nlongitude = 18.96\n"
                                            "timezone = Europe/Oslo\n"))
@@ -190,6 +218,7 @@ class Controller(unittest.TestCase):
         self.clock = Clock(moment(when))
         self.scheduler = FakeScheduler(self.clock)
         self.light = FakeLight(level=level, method=method)
+        self.light.firmware_off = getattr(self, "firmware_off", 0)
         self.idle = FakeIdle()
         self.published = []
         cfg = make_config(f"[keyboard]\nenabled = {'yes' if enabled else 'no'}\n" + extra)
@@ -206,7 +235,9 @@ class Controller(unittest.TestCase):
         self.make()
         self.assertEqual(self.light.writes, [0])
         self.assertEqual(self.k.status()["kbd_mode"], "day")
-        self.assertEqual(self.idle.timeouts, {PRESENCE: keyboard.PRESENCE_SECONDS})
+        # Off when idle: automatic, and nothing says the keyboard does it itself.
+        self.assertEqual(self.idle.timeouts, {PRESENCE: keyboard.PRESENCE_SECONDS,
+                                              IDLE_OFF: 12})
 
     def test_on_at_night_at_the_highest_level_first(self):
         self.make(self.EVENING, level=0)
@@ -449,6 +480,37 @@ class Controller(unittest.TestCase):
         self.assertIsNone(k.hold)                            # what the sun says anyway
         self.assertEqual(self.light.hw, 0)
 
+    def test_keyboard_that_turns_itself_off(self):
+        self.firmware_off = 10
+        k = self.make(self.EVENING)
+        self.assertEqual(k.firmware_off, 10)
+        self.assertFalse(k.idle_off)
+        self.assertEqual(self.idle.timeouts, {PRESENCE: 5})
+        self.assertEqual(k.status()["kbd_firmware_off"], 10)
+        k = self.make(self.EVENING, extra="idle_off = yes\n")
+        self.assertTrue(k.idle_off)                          # asked for: both then
+        self.assertEqual(self.idle.timeouts, {PRESENCE: 5, IDLE_OFF: 12})
+
+    def test_set_hours(self):
+        k = self.make(extra="schedule = hours\non_at = 11:00\noff_at = 13:00\n", level=0)
+        self.assertEqual(self.light.writes, [3])             # noon: on, by these hours
+        self.assertEqual(k.status()["kbd_next"], int(moment("2026-12-12T13:00:00")))
+
+    def test_first_start_keeps_the_level_on_show(self):
+        k = self.make(self.EVENING, level=1)
+        self.assertEqual(self.light.writes, [])
+        self.assertEqual(k.night_level(), 1)
+
+    def test_turned_on_later_takes_the_level_on_show(self):
+        k = self.make(self.EVENING, level=3, enabled=False)
+        self.assertEqual(k.night_level(), 3)                 # seen at the start
+        self.light.change(1, source="internal")              # the user, while we are off
+        self.scheduler.advance(1)
+        cfg = make_config("[keyboard]\nenabled = yes\n")
+        k.configure(cfg, Schedule(cfg))
+        self.assertEqual(k.night_level(), 1)
+        self.assertEqual(self.light.writes, [])
+
     def test_command_line_without_the_feature(self):
         k = self.make(enabled=False)
         with self.assertRaises(RuntimeError):
@@ -518,6 +580,23 @@ class LightBackend(unittest.TestCase):
         light = backend.KeyboardLight(self.Bus(fail={"GetMaxBrightness"}), None)
         self.assertEqual(light.probe(), 0)
 
+    def test_firmware_timeout(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("input3::capslock", "dell::kbd_backlight", "zz::kbd_backlight"):
+                os.mkdir(os.path.join(root, name))
+            dell = os.path.join(root, "dell::kbd_backlight")
+            self.assertEqual(backend.led_dir("", root), dell)
+            self.assertEqual(backend.led_dir("zz::kbd_backlight", root),
+                             os.path.join(root, "zz::kbd_backlight"))
+            self.assertEqual(backend.led_dir("gone::kbd_backlight", root), dell)
+            self.assertEqual(backend.firmware_timeout(dell), 0)          # no such file
+            for text, seconds in (("10s", 10), ("5m", 300), ("1h", 3600), ("0", 0),
+                                  ("0s", 0), ("never", 0)):
+                pathlib.Path(dell, "stop_timeout").write_text(text + "\n")
+                self.assertEqual(backend.firmware_timeout(dell), seconds, text)
+            self.assertEqual(backend.firmware_timeout(None), 0)
+            self.assertIsNone(backend.led_dir("", os.path.join(root, "input3::capslock")))
+
     def test_gnome_percent_round_trip(self):
         for maximum in (1, 2, 3, 100, 255):
             for raw in range(maximum + 1):
@@ -584,6 +663,21 @@ class Settings(unittest.TestCase):
                          (True, 45, -15, True, 90, False))
         self.assertEqual(config.parse(config.render(cfg)), cfg)
 
+    def test_hours_and_auto(self):
+        from luxtide import config
+        cfg = make_config("[keyboard]\nschedule = hours\non_at = 19:30\noff_at = 6:05\n"
+                          "idle_off = auto\n")
+        self.assertEqual((cfg.keyboard_schedule, cfg.keyboard_on_at, cfg.keyboard_off_at,
+                          cfg.keyboard_idle_off), ("hours", 1170, 365, None))
+        self.assertIn("off_at = 06:05", config.render(cfg))
+        self.assertIn("idle_off = auto", config.render(cfg))
+        self.assertEqual(config.parse(config.render(cfg)), cfg)
+        self.assertIs(make_config("[keyboard]\nidle_off = no\n").keyboard_idle_off, False)
+        for bad in ("on_at = 24:00", "on_at = 7", "off_at = 7:5", "schedule = moon",
+                    "idle_off = maybe"):
+            with self.assertRaises(config.ConfigError, msg=bad):
+                make_config("[keyboard]\n" + bad + "\n")
+
     def test_limits(self):
         from luxtide import config
         with self.assertRaises(config.ConfigError):
@@ -598,10 +692,10 @@ class CommandLine(unittest.TestCase):
              "kbd_mode": "day", "kbd_next": int(time.time()) + 3600, "kbd_method": "upower",
              "kbd_idle": "wayland"}
         line = cli.keyboard_line(s)
-        self.assertTrue(line.startswith("off (day), comes on at "))
+        self.assertTrue(line.startswith("off, comes on at "))
         self.assertTrue(line.endswith("[UPower, idle times: Wayland]"))
         self.assertTrue(cli.keyboard_line(dict(s, kbd_level=2, kbd_mode="night"))
-                        .startswith("2 of 3 (night), goes off at"))
+                        .startswith("2 of 3, goes off at"))
         self.assertEqual(cli.keyboard_line(dict(s, kbd_enabled=False)), "")
 
     def test_daemon_method(self):

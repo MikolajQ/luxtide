@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import time
 
+from ..i18n import _
+
 VCP_BRIGHTNESS = 0x10
 VCP_CONTRAST = 0x12
 
@@ -56,12 +58,12 @@ def problem(bus):
     in the way. Displays are found in sysfs, without ddcutil, so a missing
     ddcutil or a bus without access shows up only here."""
     if not os.access(ddcutil_path(), os.X_OK):
-        return "ddcutil is not installed"
+        return _("ddcutil is not installed")
     device = f"/dev/i2c-{bus}"
     if not os.path.exists(device):
-        return f"{device} is missing: the i2c-dev module is not loaded"
+        return _("{device} is missing: the i2c-dev module is not loaded").format(device=device)
     if not os.access(device, os.R_OK | os.W_OK):
-        return f"no access to {device}: see Requirements in the README"
+        return _("no access to {device}: see Requirements in the README").format(device=device)
     return ""
 
 
@@ -87,7 +89,7 @@ class DdcActuator:
 
     def failure(self):
         """Why the writes just made failed, as far as can be told."""
-        return self.problem() or self._detail or "the monitor did not answer"
+        return self.problem() or self._detail or _("the monitor did not answer")
 
     def describe(self):
         return f"ddcutil on /dev/i2c-{self.bus}"

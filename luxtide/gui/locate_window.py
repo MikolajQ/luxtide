@@ -11,6 +11,7 @@ import threading
 from gi.repository import GLib, Gtk
 
 from .. import locate
+from ..i18n import _
 
 try:
     import gi
@@ -59,7 +60,7 @@ class LocateWindow(Gtk.Window):
     def __init__(self, parent, start, on_chosen):
         """`start` is (latitude, longitude, known); `on_chosen(latitude,
         longitude, method, place, accuracy)` receives the saved choice."""
-        super().__init__(title="Find my location", transient_for=parent, modal=True,
+        super().__init__(title=_("Find my location"), transient_for=parent, modal=True,
                          default_width=760, default_height=720)
         self.on_chosen = on_chosen
         self.pending = None
@@ -72,19 +73,19 @@ class LocateWindow(Gtk.Window):
         self.set_child(box)
 
         row = Gtk.Box(spacing=10)
-        self.locate_button = Gtk.Button(label="Use this computer's location")
+        self.locate_button = Gtk.Button(label=_("Use this computer's location"))
         self.locate_button.connect("clicked", self._locate)
         self.spinner = Gtk.Spinner()
         self.locate_status = Gtk.Label(xalign=0, wrap=True, hexpand=True)
         self.locate_status.add_css_class("dim")
-        self.locate_status.set_text("Best on a laptop with Wi-Fi: usually within tens of "
-                                    "metres.")
+        self.locate_status.set_text(_("Best on a laptop with Wi-Fi: usually within tens "
+                                      "of metres."))
         row.append(self.locate_button)
         row.append(self.spinner)
         row.append(self.locate_status)
         box.append(row)
 
-        self.search = Gtk.SearchEntry(placeholder_text="Or search for your town or village",
+        self.search = Gtk.SearchEntry(placeholder_text=_("Or search for your town or village"),
                                       search_delay=400)
         self.search.connect("search-changed", self._search_changed)
         self.search.connect("activate", self._search_activate)
@@ -102,9 +103,9 @@ class LocateWindow(Gtk.Window):
 
         if Shumate is not None:
             box.append(self._build_map(start))
-            hint = "Click the map to put the dot exactly where you are."
+            hint = _("Click the map to put the dot exactly where you are.")
         else:
-            missing = Gtk.Label(label="Install libshumate to pick the place on a map.",
+            missing = Gtk.Label(label=_("Install libshumate to pick the place on a map."),
                                 vexpand=True, wrap=True)
             missing.add_css_class("dim")
             box.append(missing)
@@ -117,9 +118,9 @@ class LocateWindow(Gtk.Window):
 
         bottom = Gtk.Box(spacing=10)
         self.pending_label = Gtk.Label(xalign=0, wrap=True, hexpand=True)
-        cancel = Gtk.Button(label="Cancel")
-        cancel.connect("clicked", lambda *_: self.close())
-        self.use_button = Gtk.Button(label="Use this location", sensitive=False)
+        cancel = Gtk.Button(label=_("Cancel"))
+        cancel.connect("clicked", lambda *_args: self.close())
+        self.use_button = Gtk.Button(label=_("Use this location"), sensitive=False)
         self.use_button.add_css_class("suggested-action")
         self.use_button.connect("clicked", self._use)
         bottom.append(self.pending_label)
@@ -128,9 +129,9 @@ class LocateWindow(Gtk.Window):
         box.append(bottom)
 
         privacy = Gtk.Label(
-            label="The location service looks up the Wi-Fi networks in range in BeaconDB; "
-                  "the search goes to open-meteo.com; map tiles come from openstreetmap.org. "
-                  "Only when you use them.", xalign=0, wrap=True)
+            label=_("The location service looks up the Wi-Fi networks in range in BeaconDB; "
+                    "the search goes to open-meteo.com; map tiles come from "
+                    "openstreetmap.org. Only when you use them."), xalign=0, wrap=True)
         privacy.add_css_class("dim")
         privacy.add_css_class("small")
         box.append(privacy)
@@ -190,7 +191,7 @@ class LocateWindow(Gtk.Window):
 
     def _show_pending(self):
         if self.pending is None:
-            self.pending_label.set_text("No place chosen yet.")
+            self.pending_label.set_text(_("No place chosen yet."))
             self.use_button.set_sensitive(False)
             return
         p = self.pending
@@ -198,14 +199,14 @@ class LocateWindow(Gtk.Window):
         self.pending_label.set_text(f"{p['latitude']:.4f}, {p['longitude']:.4f} · {source}")
         self.use_button.set_sensitive(True)
 
-    def _use(self, *_):
+    def _use(self, *_args):
         if self.pending is None:
             return
         p = self.pending
         self.on_chosen(p["latitude"], p["longitude"], p["method"], p["place"], p["accuracy"])
         self.close()
 
-    def _closing(self, *_):
+    def _closing(self, *_args):
         if self.locator is not None:
             self.locator.cancel()
             self.locator = None
@@ -213,35 +214,37 @@ class LocateWindow(Gtk.Window):
 
     # --- location service --------------------------------------------------------
 
-    def _locate(self, *_):
+    def _locate(self, *_args):
         if self.locator is not None:
             return
         self.spinner.start()
         self.locate_button.set_sensitive(False)
-        self.locate_status.set_text("Asking the location service…")
+        self.locate_status.set_text(_("Asking the location service…"))
         self.locator = locate.GeoClueLocator(self._located, on_fix=self._fix, timeout=30,
                                              good_enough=100)
         self.locator.start()
 
     def _fix(self, fix):
         self._set_pending(fix.latitude, fix.longitude, "geoclue", "", fix.accuracy)
-        self.locate_status.set_text(f"Found, {locate.accuracy_text(fix.accuracy)}; "
-                                    "refining…")
+        self.locate_status.set_text(_("Found, {accuracy}; refining…").format(
+            accuracy=locate.accuracy_text(fix.accuracy)))
 
     def _located(self, fix, error):
         self.locator = None
         self.spinner.stop()
         self.locate_button.set_sensitive(True)
         if fix is None:
-            self.locate_status.set_text(error or "No position.")
+            self.locate_status.set_text(error or _("No position."))
             return
         self._set_pending(fix.latitude, fix.longitude, "geoclue", "", fix.accuracy)
         if locate.good_for_weather(fix.accuracy):
-            self.locate_status.set_text(f"Found, {locate.accuracy_text(fix.accuracy)}.")
+            self.locate_status.set_text(_("Found, {accuracy}.").format(
+                accuracy=locate.accuracy_text(fix.accuracy)))
         else:
             self.locate_status.set_text(
-                f"Only a rough estimate ({locate.accuracy_text(fix.accuracy)}), probably "
-                "from the internet address. Search for your town or click on the map.")
+                _("Only a rough estimate ({accuracy}), probably from the internet address. "
+                  "Search for your town or click on the map.").format(
+                    accuracy=locate.accuracy_text(fix.accuracy)))
 
     # --- place search ------------------------------------------------------------
 
@@ -252,20 +255,20 @@ class LocateWindow(Gtk.Window):
         if len(query) < 2:
             self._show_results([], "")
             return
-        self.search_status.set_text("Searching…")
+        self.search_status.set_text(_("Searching…"))
         self.search_status.set_visible(True)
 
         def work():
             try:
                 places, error = locate.search_places(query), ""
             except locate.SearchError as failure:
-                places, error = [], f"Search failed: {failure}"
+                places, error = [], _("Search failed: {error}").format(error=failure)
             GLib.idle_add(self._search_done, serial, places, error)
         threading.Thread(target=work, daemon=True, name="place-search").start()
 
     def _search_done(self, serial, places, error):
         if serial == self._search_serial:
-            self._show_results(places, error or ("" if places else "Nothing found."))
+            self._show_results(places, error or ("" if places else _("Nothing found.")))
         return False
 
     def _search_activate(self, entry):

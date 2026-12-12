@@ -28,6 +28,7 @@ from .backends.keyboard import GSD, POWERDEVIL, KeyboardLight
 from .curve import Schedule
 from .idle import MUTTER, IdleMonitor
 from .keyboard import Keyboard
+from .i18n import _
 from .outputs import Output
 
 log = logging.getLogger("luxtide")
@@ -288,7 +289,7 @@ class Daemon:
         return policy.decide(self.schedule, self.state, now, self.cloud_at(now),
                              self.cfg).level
 
-    def tick(self, *_):
+    def tick(self, *_args):
         now = time.time()
         if self.state.expire(now):
             log.info("pause or manual level ended, back to the schedule")
@@ -482,7 +483,7 @@ class Daemon:
                 return
             self._power_settings = Gio.Settings.new(POWER_SCHEMA)
             self._power_settings.connect("changed::ambient-enabled",
-                                         lambda *_: self._check_ambient())
+                                         lambda *_args: self._check_ambient())
         if self._power_settings.get_boolean("ambient-enabled"):
             self._power_settings.set_boolean("ambient-enabled", False)
             Gio.Settings.sync()
@@ -855,7 +856,7 @@ class Daemon:
 
     def _require_schedule(self):
         if self.schedule is None:
-            raise RuntimeError(f"settings are broken: {self.config_error}")
+            raise RuntimeError(_("settings are broken: {error}").format(error=self.config_error))
 
     def set_level(self, level, until=policy.NEXT_PHASE):
         self._require_schedule()
@@ -978,7 +979,7 @@ class Daemon:
                 self.resume()
             elif method == "SetKeyboard":
                 if self.keyboard is None:
-                    raise RuntimeError("no keyboard light")
+                    raise RuntimeError(_("no keyboard light was found"))
                 self.keyboard.set_manual(args[0])
             elif method == "Preview":
                 self.preview(args[0])
@@ -988,7 +989,7 @@ class Daemon:
                 self.reload_config()
             elif method == "RefreshWeather":
                 if not self.cfg.weather_enabled:
-                    raise RuntimeError("weather is disabled in the settings")
+                    raise RuntimeError(_("weather is disabled in the settings"))
                 self.weather_check(force=True)
             elif method == "OpenSettings":
                 if args[0] not in SETTINGS_PAGES:
@@ -1136,7 +1137,7 @@ class Daemon:
 
     # --- life cycle --------------------------------------------------------
 
-    def quit(self, *_):
+    def quit(self, *_args):
         log.info("stopping")
         self.loop.quit()
         return False

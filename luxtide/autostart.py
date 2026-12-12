@@ -45,6 +45,7 @@ ENTRY_TEMPLATE = """\
 Type=Application
 Name=Luxtide
 Comment=Screen brightness that follows the sun
+Comment[pl]=Jasność ekranu, która podąża za słońcem
 Exec={exec} autostart
 Icon=display-brightness-symbolic
 Terminal=false

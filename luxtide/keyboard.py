@@ -28,6 +28,7 @@ import time
 
 from . import paths
 from .backends.keyboard import GNOME_USER_SOURCES
+from .i18n import _
 
 log = logging.getLogger("luxtide")
 
@@ -50,14 +51,32 @@ ON = -2                          #               on, at the level remembered
 
 class LightSchedule:
     """The light is wanted from sunset to sunrise, each moved by its offset
-    in minutes. A polar day keeps it off, a polar night on."""
+    in minutes. A polar day keeps it off, a polar night on.
 
-    def __init__(self, schedule, after_sunset=0, after_sunrise=0):
+    With `hours` = (on_at, off_at) in minutes after midnight it is wanted
+    between those times of day instead; the same time twice: always.
+    """
+
+    def __init__(self, schedule, after_sunset=0, after_sunrise=0, hours=None):
         self.schedule = schedule
         self.after_sunset = after_sunset
         self.after_sunrise = after_sunrise
+        self.hours = hours
+
+    def _at(self, date, minutes):
+        moment = dt.datetime.combine(date, dt.time(minutes // 60, minutes % 60),
+                                     self.schedule.tz)
+        return moment.timestamp()
 
     def _dark(self, date):
+        """The stretch of `date` from when the light goes off to when it
+        comes back on, or None."""
+        if self.hours is not None:
+            on_at, off_at = self.hours
+            if on_at == off_at:
+                return None
+            end_date = date if on_at > off_at else date + dt.timedelta(days=1)
+            return (self._at(date, off_at), self._at(end_date, on_at))
         sun = self.schedule.sun(date)
         if sun.polar == "day":
             return (self.schedule.midnight(date),
@@ -116,8 +135,10 @@ class Keyboard:
         self.monotonic = monotonic
         self.enabled = False
         self.lights = None
-        self.idle_off = False
-        self.idle_seconds = 30
+        self.idle_off = False            # in effect: from the settings or automatic
+        self.idle_auto = True
+        self.idle_seconds = 12
+        self.firmware_off = 0            # the keyboard turns itself off after this
         self.maximum = 0
         self.method = ""
         self.level = None                # raw level as last seen
@@ -132,6 +153,7 @@ class Keyboard:
         self._evidence = set()
         self._judge_timer = None
         self.on_found = None             # called when a keyboard light turns up
+        self._started = False
         self._load()
 
     # --- set-up --------------------------------------------------------------
@@ -143,10 +165,13 @@ class Keyboard:
     def start(self, cfg, schedule):
         """Find the light, start watching it and apply the settings."""
         self.probe()
+        if self.remembered is None and self.level:
+            self._remember(self.level)   # the level it has is the one chosen last
         self.light.watch(self.on_change)
         self.light.watch_power(self.on_power)
         self._expect(START_WINDOW)
         self.configure(cfg, schedule)
+        self._started = True
 
     def probe(self):
         before = self.maximum
@@ -156,6 +181,10 @@ class Keyboard:
                 log.info("keyboard light found: levels 0-%d", self.maximum)
                 self.level = self.light.read()
                 self.method = self.light.method
+                self.firmware_off = getattr(self.light, "firmware_off", 0)
+                if self.firmware_off:
+                    log.info("the keyboard turns its light off itself after %d s",
+                             self.firmware_off)
                 if not before and self.on_found is not None:
                     self.on_found()
             elif before:
@@ -166,16 +195,26 @@ class Keyboard:
     def configure(self, cfg, schedule):
         was = self.enabled
         self.enabled = bool(cfg.keyboard_enabled and schedule is not None)
+        hours = ((cfg.keyboard_on_at, cfg.keyboard_off_at)
+                 if cfg.keyboard_schedule == "hours" else None)
         self.lights = (LightSchedule(schedule, cfg.keyboard_after_sunset,
-                                     cfg.keyboard_after_sunrise) if schedule else None)
-        self.idle_off = cfg.keyboard_idle_off
+                                     cfg.keyboard_after_sunrise, hours) if schedule else None)
+        self.idle_auto = cfg.keyboard_idle_off is None
         self.idle_seconds = max(MIN_IDLE_SECONDS, cfg.keyboard_idle_seconds)
+        self._resolve_idle(cfg.keyboard_idle_off)
+        if self.enabled and not was and self._started and self.present and self.level:
+            # Just turned on: the light shows what the user chose so far.
+            self._remember(self.level)
         self._set_timeouts()
         if self.enabled != was and self.present:
             log.info("keyboard light %s", "follows the sun" if self.enabled else "left alone")
             if not self.enabled:
                 self.target = None
         self.update()
+
+    def _resolve_idle(self, setting):
+        """Off when idle: as set, or by itself unless the keyboard does it."""
+        self.idle_off = (not self.firmware_off) if setting is None else setting
 
     def _set_timeouts(self):
         active = self.enabled and self.present
@@ -317,9 +356,8 @@ class Keyboard:
         """The user set the light: remember the level, hold it if it is not
         what the schedule says anyway."""
         now = self.clock()
-        if level > 0 and level != self.remembered:
-            self.remembered = level
-            self._save_level()
+        if level > 0:
+            self._remember(level)
         if level == self.scheduled(now):
             self.hold = None
             what = "following the sun"
@@ -338,8 +376,8 @@ class Keyboard:
     def set_manual(self, level):
         """From the command line: AUTO, ON or a raw level until the next change."""
         if not self.enabled or not self.present:
-            raise RuntimeError("the keyboard light is not controlled: "
-                               + ("none found" if not self.present else "turned off in the settings"))
+            raise RuntimeError(_("no keyboard light was found") if not self.present
+                               else _("the keyboard light is turned off in the settings"))
         if level == AUTO:
             self.hold = None
             self._save_hold()
@@ -376,6 +414,8 @@ class Keyboard:
             self._expect(POWER_WINDOW)
         elif what == "devices":
             self.probe()
+            if self.idle_auto:
+                self._resolve_idle(None)
             self._set_timeouts()
             self.update()
 
@@ -410,7 +450,9 @@ class Keyboard:
              "kbd_target": -1 if self.target is None else self.target,
              "kbd_night": self.night_level(), "kbd_method": self.method if self.present else "",
              "kbd_idle": self.idle.kind if self.idle is not None else "",
-             "kbd_mode": "off", "kbd_until": 0, "kbd_next": 0, "kbd_lit": False}
+             "kbd_mode": "off", "kbd_until": 0, "kbd_next": 0, "kbd_lit": False,
+             "kbd_idle_off": self.idle_off, "kbd_idle_auto": self.idle_auto,
+             "kbd_firmware_off": self.firmware_off}
         if self.enabled and self.present and self.lights is not None:
             lit = self.lights.lit(now)
             change = self.lights.next_change(now)
@@ -441,6 +483,11 @@ class Keyboard:
                     self.hold = None
         except (OSError, ValueError, TypeError, AttributeError, KeyError):
             self.hold = None
+
+    def _remember(self, level):
+        if level > 0 and level != self.remembered:
+            self.remembered = level
+            self._save_level()
 
     def _save_level(self):
         try:

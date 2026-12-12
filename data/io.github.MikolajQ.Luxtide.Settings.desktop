@@ -2,10 +2,13 @@
 Type=Application
 Name=Luxtide
 GenericName=Automatic Brightness
+GenericName[pl]=Automatyczna jasność
 Comment=Screen brightness that follows the sun, for monitors and laptop panels
+Comment[pl]=Jasność ekranu, która podąża za słońcem, dla monitorów i paneli laptopów
 Exec=@BINDIR@/luxtide-settings
 Icon=display-brightness-symbolic
 Terminal=false
 Categories=Settings;HardwareSettings;GTK;
 Keywords=brightness;monitor;screen;ddc;backlight;sun;dim;night;automatic;display;
+Keywords[pl]=jasność;monitor;ekran;ddc;podświetlenie;słońce;przyciemnianie;noc;automatyczna;wyświetlacz;
 StartupNotify=true

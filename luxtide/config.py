@@ -10,6 +10,7 @@ import dataclasses
 import pathlib
 
 from . import MAX_LEVEL, MIN_LEVEL, paths, solar
+from .i18n import _
 
 
 class ConfigError(ValueError):
@@ -97,10 +98,13 @@ class Config:
     backlight_follow_manual: bool = True
     # [keyboard]
     keyboard_enabled: bool = False     # off by day, on at night
+    keyboard_schedule: str = "sun"     # "sun" or "hours"
     keyboard_after_sunset: int = 0     # minutes; negative = before
     keyboard_after_sunrise: int = 0
-    keyboard_idle_off: bool = False    # also off while nobody types
-    keyboard_idle_seconds: int = 30
+    keyboard_on_at: int = 18 * 60      # minutes after midnight, for "hours"
+    keyboard_off_at: int = 7 * 60
+    keyboard_idle_off: bool | None = None   # also off while nobody types; None = auto
+    keyboard_idle_seconds: int = 12
     keyboard_offer: bool = True        # offer it when a keyboard light is found
     # [tray]
     tray_enabled: bool = True
@@ -149,7 +153,7 @@ class Config:
     def validate(self):
         """Checks that span several settings. Raises ConfigError."""
         if (self.latitude is None) != (self.longitude is None):
-            raise ConfigError("[location] latitude and longitude must be set together")
+            raise ConfigError(_("[location] latitude and longitude must be set together"))
         if not (self.night_elevation < self.twilight_elevation < self.day_elevation):
             raise ConfigError(
                 "[schedule] needs night_elevation < twilight_elevation < day_elevation")
@@ -160,11 +164,26 @@ class Config:
                 raise ConfigError(f"[location] timezone {self.timezone!r}: {error}") from None
         for key, display in self.displays.items():
             if display.minimum > display.maximum:
-                raise ConfigError(f"[display:{key}] minimum is above maximum")
+                raise ConfigError(_("[display:{key}] minimum is above maximum").format(key=key))
         self.location()
 
 
 # --- reading ---------------------------------------------------------------
+
+
+def clock_minutes(text):
+    """'18:30' -> 1110; None unless a valid time of day."""
+    hours, colon, minutes = text.strip().partition(":")
+    if not colon or not hours.isdigit() or not minutes.isdigit() or len(minutes) != 2:
+        return None
+    hours, minutes = int(hours), int(minutes)
+    if hours > 23 or minutes > 59:
+        return None
+    return hours * 60 + minutes
+
+
+def clock_text(minutes):
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
 class _Reader:
@@ -194,9 +213,11 @@ class _Reader:
         try:
             value = int(self.raw(section, key))
         except ValueError:
-            self.fail(section, key, f"expected a whole number from {low} to {high}")
+            self.fail(section, key, _("expected a whole number from {low} to {high}")
+                      .format(low=low, high=high))
         if not low <= value <= high:
-            self.fail(section, key, f"expected a whole number from {low} to {high}")
+            self.fail(section, key, _("expected a whole number from {low} to {high}")
+                      .format(low=low, high=high))
         return value
 
     def number(self, section, key, default, low, high):
@@ -205,9 +226,11 @@ class _Reader:
         try:
             value = float(self.raw(section, key))
         except ValueError:
-            self.fail(section, key, f"expected a number from {low:g} to {high:g}")
+            self.fail(section, key, _("expected a number from {low} to {high}")
+                      .format(low=f"{low:g}", high=f"{high:g}"))
         if not low <= value <= high:
-            self.fail(section, key, f"expected a number from {low:g} to {high:g}")
+            self.fail(section, key, _("expected a number from {low} to {high}")
+                      .format(low=f"{low:g}", high=f"{high:g}"))
         return value
 
     def boolean(self, section, key, default):
@@ -216,15 +239,34 @@ class _Reader:
         value = self.raw(section, key).lower()
         if value in configparser.ConfigParser.BOOLEAN_STATES:
             return configparser.ConfigParser.BOOLEAN_STATES[value]
-        self.fail(section, key, "expected yes or no")
+        self.fail(section, key, _("expected yes or no"))
 
     def choice(self, section, key, default, choices):
         if not self.has(section, key):
             return default
         value = self.raw(section, key).lower()
         if value not in choices:
-            self.fail(section, key, "expected one of: " + ", ".join(choices))
+            self.fail(section, key, _("expected one of: {choices}").format(
+                choices=", ".join(choices)))
         return value
+
+    def clock(self, section, key, default):
+        """A time of day as HH:MM, in minutes after midnight."""
+        if not self.has(section, key):
+            return default
+        minutes = clock_minutes(self.raw(section, key))
+        if minutes is None:
+            self.fail(section, key, _("expected a time of day such as 18:30"))
+        return minutes
+
+    def tristate(self, section, key, default):
+        """yes, no or auto (None)."""
+        if self.has(section, key) and self.raw(section, key).lower() == "auto":
+            return None
+        if self.has(section, key) and \
+                self.raw(section, key).lower() not in configparser.ConfigParser.BOOLEAN_STATES:
+            self.fail(section, key, _("expected yes, no or auto"))
+        return self.boolean(section, key, default)
 
     def optional_number(self, section, key, low, high):
         return self.number(section, key, None, low, high) if self.has(section, key) else None
@@ -323,11 +365,15 @@ def parse(text, origin="config.ini"):
                                             cfg.backlight_follow_manual)
 
     cfg.keyboard_enabled = r.boolean("keyboard", "enabled", cfg.keyboard_enabled)
+    cfg.keyboard_schedule = r.choice("keyboard", "schedule", cfg.keyboard_schedule,
+                                     ("sun", "hours"))
+    cfg.keyboard_on_at = r.clock("keyboard", "on_at", cfg.keyboard_on_at)
+    cfg.keyboard_off_at = r.clock("keyboard", "off_at", cfg.keyboard_off_at)
     cfg.keyboard_after_sunset = r.integer("keyboard", "after_sunset",
                                           cfg.keyboard_after_sunset, -180, 180)
     cfg.keyboard_after_sunrise = r.integer("keyboard", "after_sunrise",
                                            cfg.keyboard_after_sunrise, -180, 180)
-    cfg.keyboard_idle_off = r.boolean("keyboard", "idle_off", cfg.keyboard_idle_off)
+    cfg.keyboard_idle_off = r.tristate("keyboard", "idle_off", cfg.keyboard_idle_off)
     cfg.keyboard_idle_seconds = r.integer("keyboard", "idle_seconds",
                                           cfg.keyboard_idle_seconds, 5, 3600)
     cfg.keyboard_offer = r.boolean("keyboard", "offer", cfg.keyboard_offer)
@@ -341,8 +387,8 @@ def parse(text, origin="config.ini"):
             if not item:
                 continue
             if not item.isdigit() or not 1 <= int(item) <= 1440:
-                r.fail("tray", "pause_presets", "expected minutes from 1 to 1440, "
-                       "separated by commas")
+                r.fail("tray", "pause_presets", _("expected minutes from 1 to 1440, "
+                                                  "separated by commas"))
             presets.append(int(item))
         cfg.tray_pause_presets = sorted(set(presets))[:8] or _default_presets()
 
@@ -351,7 +397,8 @@ def parse(text, origin="config.ini"):
             continue
         key = section.split(":", 1)[1].strip()
         if not key:
-            raise ConfigError(f"{origin}: [{section}] needs a display name")
+            raise ConfigError(_("{origin}: [{section}] needs a display name").format(
+                origin=origin, section=section))
         display = DisplaySettings()
         display.enabled = r.boolean(section, "enabled", True)
         display.offset = r.integer(section, "offset", 0, -99, 99)
@@ -519,16 +566,22 @@ follow_manual = {_num(cfg.backlight_follow_manual)}
 [keyboard]
 # The keyboard light of a laptop, where the system can control it (UPower).
 # yes = off by day, on at night at the level last set with the keys; a
-# change made with the keys holds until the next sunrise or sunset.
+# change made with the keys holds until the light is next due to change.
 enabled = {_num(cfg.keyboard_enabled)}
+# sun = on from sunset to sunrise; hours = on from on_at to off_at.
+schedule = {cfg.keyboard_schedule}
 # Minutes after sunset when it comes on, and after sunrise when it goes off;
 # negative = before. Inside the polar circles: off through a polar day, on
 # through a polar night.
 after_sunset = {cfg.keyboard_after_sunset}
 after_sunrise = {cfg.keyboard_after_sunrise}
+# With schedule = hours, local time; the same time for both = always on.
+on_at = {clock_text(cfg.keyboard_on_at)}
+off_at = {clock_text(cfg.keyboard_off_at)}
 # yes = also off after idle_seconds without typing or touching the mouse or
-# touchpad, and back on at the first touch.
-idle_off = {_num(cfg.keyboard_idle_off)}
+# touchpad, and back on at the first touch. auto = yes, unless the keyboard
+# is known to turn itself off (Dell's firmware timeout).
+idle_off = {"auto" if cfg.keyboard_idle_off is None else _num(cfg.keyboard_idle_off)}
 idle_seconds = {cfg.keyboard_idle_seconds}
 # yes = offer to turn this on when a keyboard light is found.
 offer = {_num(cfg.keyboard_offer)}

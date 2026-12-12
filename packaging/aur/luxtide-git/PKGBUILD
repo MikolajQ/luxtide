@@ -9,9 +9,9 @@ arch=('any')
 url='https://github.com/MikolajQ/luxtide'
 license=('MIT')
 depends=('gtk4' 'python' 'python-cairo' 'python-gobject')
-# fakeroot and make are part of base-devel, which AUR packages usually take
+# fakeroot, gettext and make are part of base-devel, which AUR packages usually take
 # for granted; listed so that an AUR helper installs them where it is missing.
-makedepends=('git' 'fakeroot' 'make')
+makedepends=('git' 'fakeroot' 'gettext' 'make')
 optdepends=('ddcutil: external monitors over DDC/CI'
             'gnome-shell-extension-appindicator: tray icon on GNOME'
             'geoclue: find the location automatically'

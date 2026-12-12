@@ -27,6 +27,7 @@ import threading
 import time
 
 from .. import clamp_level, paths, trace
+from ..i18n import _
 from . import shell_state
 
 log = logging.getLogger(__name__)
@@ -303,7 +304,7 @@ class GnomeShellMethod:
         if self.limits is not None:
             return self.limits
         try:
-            _, entries = self.bus.get(MutterMethod.BUS, MutterMethod.PATH,
+            __, entries = self.bus.get(MutterMethod.BUS, MutterMethod.PATH,
                                       MutterMethod.BUS, "Backlight")
             entry = pick_mutter_entry(entries, self.device)
             if entry and entry["max"] > entry.get("min", 0):
@@ -356,9 +357,9 @@ class GnomeShellMethod:
         self._level, self._written = level, self.clock()
         note = ""
         if wanted < model.lowest() - self.eps:
-            note = (f"GNOME's brightness setting keeps the panel at "
-                    f"{clamp_level(model.lowest() * 100)} % or more; "
-                    f"press brightness down to go lower")
+            note = _("GNOME's brightness setting keeps the panel at {level} % or more; "
+                     "press brightness down to go lower").format(
+                         level=clamp_level(model.lowest() * 100))
         if note and note != self.note:
             log.warning("%s", note)
         self.note = note
@@ -587,7 +588,7 @@ class MutterMethod:
                       (serial, entry["connector"], value))
 
     def read(self):
-        _, entry = self._entry()
+        __, entry = self._entry()
         if entry is None or "value" not in entry:
             return None
         return raw_to_percent(entry["value"], entry["max"], entry.get("min", 0))
@@ -619,7 +620,7 @@ class KdeMethod:
         candidates.sort(key=lambda c: c[0])
         if not candidates or candidates[0][0]:
             return None, None
-        _, self.display_name, path, props = candidates[0]
+        __, self.display_name, path, props = candidates[0]
         return path, props
 
     def subscribe(self, scheduler, handler):

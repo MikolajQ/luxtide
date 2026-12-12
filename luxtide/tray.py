@@ -13,6 +13,7 @@ import time
 from gi.repository import Gio, GLib
 
 from . import autostart, policy, trayicon
+from .i18n import _, ngettext
 from .prefs import load_ui_prefs
 
 log = logging.getLogger(__name__)
@@ -129,11 +130,11 @@ def clock(timestamp):
 
 def duration_label(minutes):
     if minutes < 60:
-        return f"{minutes} minutes"
+        return ngettext("{n} minute", "{n} minutes", minutes).format(n=minutes)
     hours, rest = divmod(minutes, 60)
     if rest == 0:
-        return "1 hour" if hours == 1 else f"{hours} hours"
-    return f"{hours} h {rest} min"
+        return ngettext("{n} hour", "{n} hours", hours).format(n=hours)
+    return _("{hours} h {minutes} min").format(hours=hours, minutes=rest)
 
 
 def shown_level(status):
@@ -152,21 +153,21 @@ def is_manual(status):
 
 def headline(status):
     if status.get("config_error"):
-        return "Settings error"
+        return _("Settings error")
     if "level" not in status:
-        return "Starting…"
+        return _("Starting…")
     level, mode, until = status["level"], status["mode"], status.get("until", 0)
-    if held_by_keys(status):
-        level, until = status["keys_level"], status.get("keys_until", 0)
-        return f"Manual {level} % until {clock(until)}" if until else f"Manual {level} %"
+    if held_by_keys(status) or mode == "override":
+        if held_by_keys(status):
+            level, until = status["keys_level"], status.get("keys_until", 0)
+        return (_("Manual {level} % until {time}").format(level=level, time=clock(until))
+                if until else _("Manual {level} %").format(level=level))
     if mode == "paused":
-        return (f"Paused at {level} % until {clock(until)}" if until
-                else f"Paused at {level} %")
-    if mode == "override":
-        return f"Manual {level} % until {clock(until)}" if until else f"Manual {level} %"
+        return (_("Paused at {level} % until {time}").format(level=level, time=clock(until))
+                if until else _("Paused at {level} %").format(level=level))
     if mode == "preview":
-        return f"Trying {level} %"
-    return f"Brightness {level} %"
+        return _("Trying {level} %").format(level=level)
+    return _("Brightness {level} %").format(level=level)
 
 
 def detail_items(status):
@@ -180,34 +181,38 @@ def detail_items(status):
     items = []
     next_line = ""
     if status.get("mode") == "auto" and status.get("next_change") and not held_by_keys(status):
-        next_line = f"Next: {status['next_level']} % at {clock(status['next_change'])}"
+        next_line = _("Next: {level} % at {time}").format(
+            level=status["next_level"], time=clock(status["next_change"]))
     items.append(("next", next_line))
     others = ""
     if held_by_keys(status) and not status.get("keys_all"):
-        others = f"Other displays: {status['level']} %"
+        others = _("Other displays: {level} %").format(level=status["level"])
     items.append(("others", others))
     weather_line = ""
     if status.get("weather_enabled") and status.get("weather_blocked"):
-        weather_line = "Weather off: set your location"
+        weather_line = _("Weather off: set your location")
     elif status.get("weather_enabled"):
         cloud = status.get("cloud", -1)
         if cloud >= 0:
             change = round((status.get("factor", 1.0) - 1) * 100)
-            weather_line = f"Cloud cover {cloud:.0f} %" + (f", {change:+d} %" if change else "")
+            weather_line = (_("Cloud cover {cloud} %").format(cloud=f"{cloud:.0f}")
+                            + (f", {change:+d} %" if change else ""))
         elif status.get("weather_error"):
-            weather_line = "Weather unavailable"
+            weather_line = _("Weather unavailable")
     items.append(("weather", weather_line))
     sun_line = ""
     if status.get("sunrise") and status.get("sunset"):
-        sun_line = f"Sunrise {clock(status['sunrise'])}, sunset {clock(status['sunset'])}"
+        sun_line = _("Sunrise {sunrise}, sunset {sunset}").format(
+            sunrise=clock(status["sunrise"]), sunset=clock(status["sunset"]))
     items.append(("sun", sun_line))
     failed = [o["label"] for o in status.get("outputs", []) if o.get("state") == "failed"]
-    items.append(("failed", f"Not responding: {', '.join(failed)}" if failed else ""))
+    items.append(("failed", _("Not responding: {names}").format(names=", ".join(failed))
+                  if failed else ""))
     return items
 
 
 def detail_lines(status):
-    return [text for _, text in detail_items(status) if text]
+    return [text for __, text in detail_items(status) if text]
 
 
 def icon_name(status):
@@ -284,7 +289,7 @@ def build_menu(status, actions, prefs):
     items += [Item(text, enabled=False, key=key, visible=bool(text))
               for key, text in detail_items(status)]
     if status.get("config_error"):
-        items += [separator("sep-error"), Item("Open settings…", a.open_settings)]
+        items += [separator("sep-error"), Item(_("Open settings…"), a.open_settings)]
         return Item(children=items)
 
     mode = status.get("mode")
@@ -297,18 +302,18 @@ def build_menu(status, actions, prefs):
                                 and level == preset))
                   for preset in LEVEL_PRESETS]
     brightness += [separator("sep-step"),
-                   Item("Brighter", lambda: a.step(1),
+                   Item(_("Brighter"), lambda: a.step(1),
                         key="brighter", enabled=level is None or level < 100),
-                   Item("Dimmer", lambda: a.step(-1),
+                   Item(_("Dimmer"), lambda: a.step(-1),
                         key="dimmer", enabled=level is None or level > 1)]
-    items.append(Item("Set brightness", children=brightness, key="set"))
+    items.append(Item(_("Set brightness"), children=brightness, key="set"))
 
-    items.append(Item("Set your location…", a.open_locate, key="locate",
+    items.append(Item(_("Set your location…"), a.open_locate, key="locate",
                       visible=status.get("location_source") == "timezone"))
-    items.append(Item("Back to schedule", a.resume, key="back", visible=is_manual(status)))
-    items.append(Item("Resume now", a.resume, key="resume", visible=mode == "paused"))
+    items.append(Item(_("Back to schedule"), a.resume, key="back", visible=is_manual(status)))
+    items.append(Item(_("Resume now"), a.resume, key="resume", visible=mode == "paused"))
     until = status.get("until", 0) if mode == "paused" else 0
-    items.append(Item(f"Extend pause by {EXTEND_MINUTES} min",
+    items.append(Item(_("Extend pause by {minutes} min").format(minutes=EXTEND_MINUTES),
                       lambda: a.pause(int(until + EXTEND_MINUTES * 60)),
                       key="extend", visible=bool(until)))
 
@@ -318,26 +323,28 @@ def build_menu(status, actions, prefs):
                    for m in presets]
     last = prefs.get("last_pause_minutes")
     show_last = isinstance(last, int) and last > 0 and last not in presets
-    pause_items.append(Item(f"{duration_label(last)} (last used)" if show_last else "",
+    pause_items.append(Item(_("{duration} (last used)").format(duration=duration_label(last))
+                            if show_last else "",
                             lambda: a.pause(int(now_fn() + last * 60)),
                             key="pause-last", visible=show_last))
     next_phase = status.get("next_phase", 0)
-    phase_label = "Until the next phase"
+    phase_label = _("Until the next phase")
     if next_phase:
         phase_label += f" ({clock(next_phase)})"
     pause_items += [separator("sep-pause-1"),
                     Item(phase_label, lambda: a.pause(policy.NEXT_PHASE), key="pause-phase"),
-                    Item("Until resumed", lambda: a.pause(policy.FOREVER), key="pause-forever"),
+                    Item(_("Until resumed"), lambda: a.pause(policy.FOREVER),
+                         key="pause-forever"),
                     separator("sep-pause-2"),
-                    Item("Custom…", a.open_pause_dialog, key="pause-custom")]
-    items.append(Item("Change pause" if mode == "paused" else "Pause", children=pause_items,
-                      key="pause"))
+                    Item(_("Custom…"), a.open_pause_dialog, key="pause-custom")]
+    items.append(Item(_("Change pause") if mode == "paused" else _("Pause"),
+                      children=pause_items, key="pause"))
 
     items += [separator("sep-bottom"),
-              Item("Start at login", a.toggle_autostart, key="autostart",
+              Item(_("Start at login"), a.toggle_autostart, key="autostart",
                    toggle="checkmark", checked=bool(status.get("autostart"))),
-              Item("Settings…", a.open_settings, key="settings"),
-              Item("Hide this icon", a.hide_tray, key="hide")]
+              Item(_("Settings…"), a.open_settings, key="settings"),
+              Item(_("Hide this icon"), a.hide_tray, key="hide")]
     return Item(children=items)
 
 

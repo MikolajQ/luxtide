@@ -24,6 +24,9 @@ import dataclasses
 import logging
 import os
 import pathlib
+import re
+
+from ..i18n import N_, _
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +40,36 @@ GSD_KEYBOARD = "org.gnome.SettingsDaemon.Power.Keyboard"
 POWERDEVIL = "org.kde.Solid.PowerManagement"
 # gsd-power reports these sources for changes made by the user.
 GNOME_USER_SOURCES = ("StepUp", "StepDown", "Toggle", "set property")
+LEDS = "/sys/class/leds"
+UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def led_dir(native_path="", root=LEDS):
+    """The keyboard light's directory in sysfs: the one UPower names, else
+    the first one, as UPower itself picks it."""
+    if native_path:
+        path = native_path if os.path.isabs(native_path) else os.path.join(root, native_path)
+        if os.path.isdir(path):
+            return path
+    try:
+        names = sorted(name for name in os.listdir(root) if name.endswith("kbd_backlight"))
+    except OSError:
+        return None
+    return os.path.join(root, names[0]) if names else None
+
+
+def firmware_timeout(path):
+    """Seconds after which the keyboard turns its light off by itself, 0
+    when it is not known to. Only Dell's driver tells (stop_timeout); other
+    firmware may have a timeout of its own that the system never sees."""
+    if not path:
+        return 0
+    try:
+        text = pathlib.Path(path, "stop_timeout").read_text().strip()
+    except OSError:
+        return 0
+    match = re.fullmatch(r"(\d+)\s*([smhd]?)", text)
+    return int(match[1]) * UNITS[match[2]] if match else 0
 
 
 def gnome_percent(raw, maximum):
@@ -68,6 +101,7 @@ class KeyboardLight:
         self.session = session_bus
         self.dry_run = dry_run
         self.maximum = 0
+        self.firmware_off = 0            # seconds; see firmware_timeout()
         self._dry_level = None
         self._unsubscribe = []
 
@@ -79,7 +113,15 @@ class KeyboardLight:
         except Exception as error:
             log.debug("no keyboard light from UPower: %s", error)
             self.maximum = 0
+        self.firmware_off = firmware_timeout(led_dir(self._native_path())) \
+            if self.maximum > 0 else 0
         return max(0, self.maximum)
+
+    def _native_path(self):
+        try:
+            return str(self.system.get(UPOWER, KBD_PATH, KBD, "NativePath"))
+        except Exception:
+            return ""                    # older UPower
 
     @property
     def method(self):
@@ -144,7 +186,7 @@ class KeyboardLight:
         """handler() when the computer goes on or off mains power, and
         handler(None) when a keyboard light comes or goes."""
         def properties(args):
-            interface, changed, _ = args
+            interface, changed, __ = args
             if interface == UPOWER and "OnBattery" in changed:
                 handler("power")
 
@@ -186,8 +228,8 @@ class Note:
 
 KDE_POWER = ("systemsettings", "kcm_powerdevilprofilesconfig")
 GNOME_POWER = ("gnome-control-center", "power")
-PROFILES = (("AC", "on AC power"), ("Battery", "on battery"),
-            ("LowBattery", "on low battery"))
+PROFILES = (("AC", N_("on AC power")), ("Battery", N_("on battery")),
+            ("LowBattery", N_("on low battery")))
 # PowerDevil's defaults on a laptop (powerdevilsettingsdefaults.cpp).
 KDE_DIM_DEFAULTS = {"AC": 300, "Battery": 120, "LowBattery": 60}
 
@@ -230,22 +272,24 @@ def _true(value):
 
 def duration(seconds):
     if seconds < 60:
-        return f"{seconds} s"
+        return _("{seconds} s").format(seconds=seconds)
     minutes, rest = divmod(int(seconds), 60)
-    return f"{minutes} min" + (f" {rest} s" if rest else "")
+    return (_("{minutes} min {seconds} s").format(minutes=minutes, seconds=rest) if rest
+            else _("{minutes} min").format(minutes=minutes))
 
 
 def kde_notes(groups, idle_off, idle_seconds):
     notes = []
-    profiles = [text for name, text in PROFILES
+    profiles = [_(text) for name, text in PROFILES
                 if _true(groups.get(f"{name}][Keyboard", {})
                          .get("UseProfileSpecificKeyboardBrightness", "false"))]
     if profiles:
         notes.append(Note(
-            "Plasma sets the keyboard light itself when the power source changes "
-            f"(“Keyboard brightness” in its power settings, {', '.join(profiles)}). "
-            "Luxtide puts its own level back a moment later; turn that setting off "
-            "to avoid the flicker.", True, KDE_POWER, "Power Management…"))
+            _("Plasma sets the keyboard light itself when the power source changes "
+              "(“Keyboard brightness” in its power settings, {profiles}). Luxtide puts its "
+              "own level back a moment later; turn that setting off to avoid the "
+              "flicker.").format(profiles=", ".join(profiles)),
+            True, KDE_POWER, _("Power Management…")))
     if idle_off:
         sooner = []
         for name, text in PROFILES[:2]:
@@ -258,11 +302,13 @@ def kde_notes(groups, idle_off, idle_seconds):
             except ValueError:
                 continue
             if 0 < seconds < idle_seconds:
-                sooner.append(f"after {duration(seconds)} {text}")
+                sooner.append(_("after {duration} {profile}").format(
+                    duration=duration(seconds), profile=_(text)))
         if sooner:
             notes.append(Note(
-                "Plasma turns the keyboard light off sooner, when it dims the screen: "
-                + ", ".join(sooner) + ".", False, KDE_POWER, "Power Management…"))
+                _("Plasma turns the keyboard light off sooner, when it dims the screen: "
+                  "{when}.").format(when=", ".join(sooner)),
+                False, KDE_POWER, _("Power Management…")))
     return notes
 
 
@@ -279,8 +325,9 @@ def gnome_notes(idle_off, idle_seconds, settings=None):
     dim = 60 if delay == 0 else delay // 2           # gsd-power-manager.c, idle_configure
     if dim < 10 or dim >= idle_seconds:
         return []
-    return [Note(f"GNOME dims the keyboard light with the screen after {duration(dim)}, "
-                 "before Luxtide turns it off.", False, GNOME_POWER, "Power settings…")]
+    return [Note(_("GNOME dims the keyboard light with the screen after {duration}, "
+                   "before Luxtide turns it off.").format(duration=duration(dim)),
+                 False, GNOME_POWER, _("Power settings…"))]
 
 
 def _gsettings(schema, key):

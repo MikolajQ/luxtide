@@ -2,6 +2,7 @@
 Type=Application
 Name=Luxtide
 Comment=Screen brightness that follows the sun
+Comment[pl]=Jasność ekranu, która podąża za słońcem
 Exec=@BINDIR@/luxtide autostart
 Icon=display-brightness-symbolic
 Terminal=false

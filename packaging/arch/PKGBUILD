@@ -12,7 +12,7 @@ conflicts=('ddc-sun-dimmer')
 replaces=('ddc-sun-dimmer')
 depends=('gtk4' 'python' 'python-cairo' 'python-gobject')
 # Part of base-devel, listed for machines without it.
-makedepends=('fakeroot' 'make')
+makedepends=('fakeroot' 'gettext' 'make')
 optdepends=('ddcutil: external monitors over DDC/CI'
             'gnome-shell-extension-appindicator: tray icon on GNOME'
             'geoclue: find the location automatically'

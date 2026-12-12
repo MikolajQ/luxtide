@@ -27,6 +27,7 @@ import urllib.parse
 import urllib.request
 
 from . import SETTINGS_APP_ID, __version__
+from .i18n import N_, _
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def distance_m(lat1, lon1, lat2, lon2):
 
 def accuracy_text(metres):
     if not metres or metres <= 0:
-        return "accuracy unknown"
+        return _("accuracy unknown")
     if metres < 1000:
         return f"±{round(metres, -1) if metres >= 100 else round(metres):.0f} m"
     return f"±{metres / 1000:.0f} km" if metres >= 10_000 else f"±{metres / 1000:.1f} km"
@@ -166,13 +167,13 @@ def explain_geoclue_error(error):
     remote = Gio.DBusError.get_remote_error(error) or ""
     if remote.endswith(("ServiceUnknown", "NameHasNoOwner")) or "was not provided" in \
             error.message:
-        return ("The location service (GeoClue) is not installed. Search for your town "
-                "or click on the map instead.")
+        return _("The location service (GeoClue) is not installed. Search for your town "
+                 "or click on the map instead.")
     if remote.endswith("AccessDenied") or "denied" in error.message.lower() or \
             "disabled" in error.message.lower():
-        return ("The location service refused. On GNOME turn on Settings → Privacy → "
-                "Location Services; elsewhere search for your town or use the map.")
-    return f"The location service failed: {error.message}"
+        return _("The location service refused. On GNOME turn on Settings → Privacy → "
+                 "Location Services; elsewhere search for your town or use the map.")
+    return _("The location service failed: {error}").format(error=error.message)
 
 
 def fix_from_properties(props):
@@ -314,8 +315,9 @@ class GeoClueLocator:
         if self.best is not None:
             self._finish(self.best, None)
         else:
-            self._finish(None, f"No position within {self.timeout} s. Without Wi-Fi "
-                               "the location service may have nothing to go on.")
+            self._finish(None, _("No position within {seconds} s. Without Wi-Fi the "
+                                 "location service may have nothing to go on.").format(
+                                     seconds=self.timeout))
         return False
 
     def _fail(self, error):
@@ -364,8 +366,8 @@ def wait_for_fix(timeout=30):
     return outcome.get("fix"), outcome.get("error")
 
 
-METHOD_NAMES = {"manual": "entered by hand", "geoclue": "location service",
-                "search": "place search", "map": "picked on the map"}
+METHOD_NAMES = {"manual": N_("entered by hand"), "geoclue": N_("location service"),
+                "search": N_("place search"), "map": N_("picked on the map")}
 
 
 def describe_source(method, place="", accuracy=0, updated=""):
@@ -373,7 +375,8 @@ def describe_source(method, place="", accuracy=0, updated=""):
     "place search: Kraków, Małopolskie · ±2 km · 2026-11-21 11:30"."""
     if not method:
         return ""
-    parts = [METHOD_NAMES.get(method, method) + (f": {place}" if place else "")]
+    name = _(METHOD_NAMES[method]) if method in METHOD_NAMES else method
+    parts = [name + (f": {place}" if place else "")]
     if accuracy:
         parts.append(accuracy_text(accuracy))
     if updated:

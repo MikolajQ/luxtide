@@ -14,6 +14,7 @@ import dataclasses
 import json
 
 from . import clamp_level, weather
+from .i18n import _
 
 FOREVER = 0           # "until" values understood by set_level() and pause()
 NEXT_PHASE = -1
@@ -117,7 +118,7 @@ def resolve_until(value, now, schedule):
         change = schedule.next_phase_change(now)
         return change if change is not None else now + NO_PHASE_FALLBACK
     if value <= now:
-        raise ValueError("that moment has already passed")
+        raise ValueError(_("that moment has already passed"))
     return float(value)
 
 
@@ -155,7 +156,7 @@ def step_level(level, direction, percent, presses=1):
     bottom, where a fixed 5 points would go from 6 % straight to 1 %. Up and
     down retrace each other: 50 -> 55 -> 50 with 10 %."""
     factor = 1.0 + percent / 100.0
-    for _ in range(max(1, presses)):
+    for __ in range(max(1, presses)):
         if direction > 0:
             level = max(level + 1, round(level * factor))
         elif direction < 0:
@@ -178,7 +179,7 @@ def next_change(schedule, state, now, cloud_at, cfg, horizon=26 * 3600):
     moment = now - now % 60
     while moment - now < horizon:
         moment += 60
-        level, _, _ = scheduled(schedule, moment, cloud_at(moment), cfg)
+        level, __, __ = scheduled(schedule, moment, cloud_at(moment), cfg)
         if level != current.level:
             return moment, level
     return None, None

@@ -1,9 +1,12 @@
 """Shared test fixtures."""
 
 import logging
+import os
 import pathlib
 import sys
 
+# The tests check the English texts, whatever the language of the session.
+os.environ["LANGUAGE"] = "C"
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from luxtide import config  # noqa: E402

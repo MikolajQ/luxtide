@@ -21,7 +21,7 @@ whenever you set the brightness yourself.
 | **Looks even** | Ramps are shaped for the eye, not for the hardware: a geometric curve by default, so dusk does not sit bright for an hour and then collapse. |
 | **Weather** | Optional: up to 40 % less light under full overcast (adjustable), from an [Open-Meteo](https://open-meteo.com) forecast. Fades out towards night. |
 | **Monitors and laptops** | External monitors over DDC/CI with `ddcutil`; laptop panels through GNOME, KDE Plasma or logind, so the desktop's slider and keys keep working. No root. |
-| **Keyboard light** | Off by day, on at night at the level you last chose, optionally off while you are not typing. Works alongside GNOME's and Plasma's own handling of the light. |
+| **Keyboard light** | Off by day, on at night (or at hours you set) at the level you last chose, optionally off while you are not typing. Works alongside GNOME's and Plasma's own handling of the light. |
 | **You stay in charge** | A level you set holds until the next phase. Pause for any time or until a time of day. On GNOME and Plasma the brightness keys move in Luxtide's own, finer steps. |
 | **Three ways to use it** | A tray icon or a Plasma panel widget, a GTK 4 settings window with a curve you can drag, and the `luxtide` / `dim` commands, all over one D-Bus API. |
 | **Location in one click** | The desktop's location service, a town search or a map. Without any, the reference city of your time zone. |
@@ -178,7 +178,7 @@ Run `luxtide status` to see what it decided and why, and
 | `dim -c 60` | DDC contrast, a one-off write (the schedule never touches contrast) |
 | `luxtide profile 2026-12-21` | the curve for a day |
 | `luxtide weather` | the forecast in use |
-| `luxtide keyboard on`, `off`, `2` | the keyboard light until the next sunrise or sunset; `auto` returns it to the sun |
+| `luxtide keyboard on`, `off`, `2` | the keyboard light until it is next due to change; `auto` returns it to the schedule |
 | `luxtide-settings` | settings window |
 
 Tray menu: preset levels, *Pause* with configurable durations plus
@@ -350,11 +350,18 @@ LUXTIDE_TRACE` and another restart.
 ## Keyboard light
 
 Luxtide can turn a laptop's keyboard light off at sunrise and back on at
-sunset, either moved by up to three hours. At night it comes on at the level
-last set with the keyboard's keys, the highest until then. A key press holds
-until the next sunrise or sunset; at night it also sets the level for the
-nights after. *Off when idle* also turns the light off after a set time
-without typing or touching the mouse, until the next touch.
+sunset, either moved by up to three hours, or at set hours of your choosing
+(say 16:00 to 9:00 for a dark room). When it is on, it is at the level last
+set with the keyboard's keys; turning the feature on takes the level the
+light has at that moment. A key press holds until the light is next due to
+change; while the light is on it also sets the level for the nights after.
+
+*Off when idle* also turns the light off after 12 s (adjustable) without
+typing or touching the mouse, until the next touch. Set to *Automatically*,
+it is on unless the keyboard already does this itself: Dell laptops say so
+in `/sys/class/leds/*::kbd_backlight/stop_timeout`, and then Luxtide leaves
+it to them. Other firmware timeouts, such as one set in a BIOS menu, are
+invisible to the system; there, choose *No*.
 
 It stays off until you turn it on. When the daemon finds a keyboard light it
 asks once, with *Don't ask again*. Later: the settings window, *Keyboard
@@ -378,7 +385,7 @@ Desktops change the light themselves:
 |---|---|---|
 | GNOME | gsd-power dims the light with the screen when idle and restores it later. Its keys and the slider in the quick settings go through it too. | Nothing. Luxtide writes through gsd-power (`org.gnome.SettingsDaemon.Power.Keyboard`). Written past it, through UPower, the light would come back on at gsd-power's next restore. |
 | Plasma | PowerDevil turns the light off when it dims the screen and restores it later. With *Keyboard brightness* set in a power profile, it also sets the light whenever the power source changes and at login. | Turn *Keyboard brightness* off in each profile (System Settings, *Power Management*). Luxtide puts its level back a moment later, but the light flickers. The settings window warns about this and opens that page. |
-| others | Some firmware turns the light off after a timeout. | Nothing. |
+| others | Some firmware turns the light off after a timeout. | Nothing. Luxtide sees Dell's timeout and does not add its own; for another firmware's, set *Off when idle* to *No*. |
 
 With *Off when idle*, the settings window also says when the desktop dims
 sooner than Luxtide would.
@@ -439,7 +446,7 @@ Bus name `io.github.MikolajQ.Luxtide`, object `/io/github/MikolajQ/Luxtide`.
 | `Resume()` | |
 | `Preview(i level)`, `EndPreview()` | a level for ~20 s, renewed by calling again |
 | `Reload()`, `RefreshWeather()` | |
-| `SetKeyboard(i level)` | the keyboard light until the next sunrise or sunset: a level, `-2` = on at the remembered level, `-1` = back to the sun |
+| `SetKeyboard(i level)` | the keyboard light until it is next due to change: a level, `-2` = on at the remembered level, `-1` = back to the schedule |
 | `OpenSettings(s page)` | the settings window; `page`: `""`, `"pause"`, `"locate"` or `"keyboard"` |
 | `GetForecast() → (d fetched_at, a(xd) points)` | |
 
@@ -455,6 +462,14 @@ luxtide daemon --dry-run --no-tray   # log writes instead of doing them
 packaging/arch/build-local.sh [--dirty]     # an Arch package of this checkout
 packaging/aur/publish.sh [--push]           # update the AUR package
 ```
+
+The interface follows the session's language; it speaks English and Polish.
+Translations live in `po/LANG.po` (the program) and `po/plasma/LANG.po` (the
+Plasma widget). After changing texts, `make update-po` brings every language
+up to date and `make test` lists what is left to translate; `make mo` builds
+them for a run from the checkout, such as `LANGUAGE=pl bin/luxtide-settings`.
+A new language is a copy of `po/luxtide.pot` as `po/LANG.po`, and likewise
+for the widget.
 
 ## License
 

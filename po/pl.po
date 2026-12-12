@@ -1,0 +1,1947 @@
+# Polish translation of Luxtide.
+# This file is distributed under the same license as the luxtide package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: luxtide\n"
+"Report-Msgid-Bugs-To: https://github.com/MikolajQ/luxtide/issues\n"
+"PO-Revision-Date: 2026-12-12 12:00+0100\n"
+"Last-Translator: MikolajQ <1713112+MikolajQ@users.noreply.github.com>\n"
+"Language-Team: Polish\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
+"|| n%100>=20) ? 1 : 2);\n"
+
+#: luxtide/backends/backlight.py:360
+#, python-brace-format
+msgid ""
+"GNOME's brightness setting keeps the panel at {level} % or more; press "
+"brightness down to go lower"
+msgstr ""
+"Ustawienie jasności GNOME trzyma panel na {level} % lub wyżej; aby zejść "
+"niżej, naciśnij klawisz przyciemniania"
+
+#: luxtide/backends/ddc.py:61
+msgid "ddcutil is not installed"
+msgstr "ddcutil nie jest zainstalowany"
+
+#: luxtide/backends/ddc.py:64
+#, python-brace-format
+msgid "{device} is missing: the i2c-dev module is not loaded"
+msgstr "brak {device}: moduł i2c-dev nie jest załadowany"
+
+#: luxtide/backends/ddc.py:66
+#, python-brace-format
+msgid "no access to {device}: see Requirements in the README"
+msgstr "brak dostępu do {device}: zobacz Wymagania w README"
+
+#: luxtide/backends/ddc.py:92
+msgid "the monitor did not answer"
+msgstr "monitor nie odpowiedział"
+
+#: luxtide/backends/keyboard.py:231
+msgid "on AC power"
+msgstr "na zasilaczu"
+
+#: luxtide/backends/keyboard.py:231
+msgid "on battery"
+msgstr "na baterii"
+
+#: luxtide/backends/keyboard.py:232
+msgid "on low battery"
+msgstr "przy słabej baterii"
+
+#: luxtide/backends/keyboard.py:275
+#, python-brace-format
+msgid "{seconds} s"
+msgstr "{seconds} s"
+
+#: luxtide/backends/keyboard.py:277
+#, python-brace-format
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
+
+#: luxtide/backends/keyboard.py:278
+#, python-brace-format
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: luxtide/backends/keyboard.py:288
+#, python-brace-format
+msgid ""
+"Plasma sets the keyboard light itself when the power source changes "
+"(“Keyboard brightness” in its power settings, {profiles}). Luxtide puts its "
+"own level back a moment later; turn that setting off to avoid the flicker."
+msgstr ""
+"Plasma sama ustawia podświetlenie klawiatury przy zmianie zasilania "
+"(„Jasność klawiatury” w jej ustawieniach zarządzania energią, {profiles}). "
+"Luxtide chwilę później przywraca swój poziom; wyłącz tamto ustawienie, żeby "
+"uniknąć mignięcia."
+
+#: luxtide/backends/keyboard.py:292 luxtide/backends/keyboard.py:311
+msgid "Power Management…"
+msgstr "Zarządzanie energią…"
+
+#: luxtide/backends/keyboard.py:305
+#, python-brace-format
+msgid "after {duration} {profile}"
+msgstr "po {duration} {profile}"
+
+#: luxtide/backends/keyboard.py:309
+#, python-brace-format
+msgid ""
+"Plasma turns the keyboard light off sooner, when it dims the screen: {when}."
+msgstr ""
+"Plasma gasi podświetlenie klawiatury wcześniej, gdy przyciemnia ekran: "
+"{when}."
+
+#: luxtide/backends/keyboard.py:328
+#, python-brace-format
+msgid ""
+"GNOME dims the keyboard light with the screen after {duration}, before "
+"Luxtide turns it off."
+msgstr ""
+"GNOME przyciemnia podświetlenie klawiatury razem z ekranem po {duration}, "
+"zanim Luxtide je zgasi."
+
+#: luxtide/backends/keyboard.py:330 luxtide/gui/app.py:363
+msgid "Power settings…"
+msgstr "Ustawienia zasilania…"
+
+#: luxtide/cli.py:15
+msgid ""
+"dim - set display brightness by hand, next to the automatic schedule\n"
+"\n"
+"  dim 40           40 % until the next phase (sunrise, sunset, ramp end)\n"
+"  dim +10, dim -10 brighter or dimmer by 10 points\n"
+"  dim up, dim down one step, like the brightness keys ([levels] step)\n"
+"  dim -c 60        DDC contrast to 60 (never touched by the schedule)\n"
+"  dim status       what is set and what comes next\n"
+"  dim pause [WHEN] freeze the schedule; WHEN = 30m, 1h30m, 21:00, phase\n"
+"                   (default: until resumed)\n"
+"  dim resume       back to the schedule right away\n"
+"\n"
+"Without a running daemon, levels are written directly. DIM_REPEATS=5 dim 40\n"
+"repeats each DDC write five times.\n"
+msgstr ""
+"dim - ręczne ustawianie jasności ekranu obok automatycznego harmonogramu\n"
+"\n"
+"  dim 40           40 % do następnej fazy (wschód, zachód, koniec "
+"przejścia)\n"
+"  dim +10, dim -10 jaśniej lub ciemniej o 10 punktów\n"
+"  dim up, dim down o jeden krok, jak klawisze jasności (step z [levels])\n"
+"  dim -c 60        kontrast DDC na 60 (harmonogram go nie zmienia)\n"
+"  dim status       co jest ustawione i co nastąpi\n"
+"  dim pause [CZAS] wstrzymaj harmonogram; CZAS = 30m, 1h30m, 21:00, phase\n"
+"                   (domyślnie: do wznowienia)\n"
+"  dim resume       od razu wróć do harmonogramu\n"
+"\n"
+"Bez działającej usługi poziomy są zapisywane bezpośrednio. DIM_REPEATS=5 dim "
+"40\n"
+"powtarza każdy zapis DDC pięć razy.\n"
+
+#: luxtide/cli.py:47
+#, python-brace-format
+msgid "no such time: {text}"
+msgstr "nie ma takiej godziny: {text}"
+
+#: luxtide/cli.py:60
+#, python-brace-format
+msgid "not a duration or time: {text} (try 30m, 1h30m, 21:00, phase)"
+msgstr ""
+"to ani czas trwania, ani godzina: {text} (spróbuj 30m, 1h30m, 21:00, phase)"
+
+#: luxtide/cli.py:69 luxtide/cli.py:624
+msgid "until resumed"
+msgstr "do wznowienia"
+
+#: luxtide/cli.py:69
+#, python-brace-format
+msgid "until {time}"
+msgstr "do {time}"
+
+#: luxtide/cli.py:108
+msgid "location"
+msgstr "położenie"
+
+#: luxtide/cli.py:108
+msgid "next"
+msgstr "następnie"
+
+#. Translators: the names in the left column of `luxtide status`.
+#: luxtide/cli.py:108
+msgid "schedule"
+msgstr "harmonogram"
+
+#: luxtide/cli.py:108
+msgid "sun"
+msgstr "słońce"
+
+#: luxtide/cli.py:108
+msgid "weather"
+msgstr "pogoda"
+
+#: luxtide/cli.py:109
+msgid "daemon"
+msgstr "usługa"
+
+#: luxtide/cli.py:109
+msgid "display"
+msgstr "ekran"
+
+#: luxtide/cli.py:109
+msgid "keyboard"
+msgstr "klawiatura"
+
+#: luxtide/cli.py:110
+msgid "automatic"
+msgstr "automatycznie"
+
+#: luxtide/cli.py:110
+msgid "manual"
+msgstr "ręcznie"
+
+#: luxtide/cli.py:110
+msgid "paused"
+msgstr "wstrzymane"
+
+#: luxtide/cli.py:111
+msgid "preview"
+msgstr "podgląd"
+
+#: luxtide/cli.py:112
+msgid "dawn"
+msgstr "świt"
+
+#: luxtide/cli.py:112
+msgid "day"
+msgstr "dzień"
+
+#: luxtide/cli.py:112
+msgid "dusk"
+msgstr "zmierzch"
+
+#: luxtide/cli.py:112
+msgid "night"
+msgstr "noc"
+
+#: luxtide/cli.py:113
+msgid "polar day"
+msgstr "dzień polarny"
+
+#: luxtide/cli.py:113
+msgid "polar night"
+msgstr "noc polarna"
+
+#: luxtide/cli.py:114
+msgid "failed"
+msgstr "błąd"
+
+#: luxtide/cli.py:114 luxtide/cli.py:200 luxtide/gui/app.py:1273
+msgid "unknown"
+msgstr "nieznany"
+
+#: luxtide/cli.py:131
+#, python-brace-format
+msgid "settings error: {error}"
+msgstr "błąd ustawień: {error}"
+
+#: luxtide/cli.py:137
+#, python-brace-format
+msgid "Brightness {level} %  ({what})"
+msgstr "Jasność {level} %  ({what})"
+
+#: luxtide/cli.py:141
+#, python-brace-format
+msgid "{level} % at {time}"
+msgstr "{level} % o {time}"
+
+#: luxtide/cli.py:146
+#, python-brace-format
+msgid "rise {sunrise}, set {sunset}"
+msgstr "wschód {sunrise}, zachód {sunset}"
+
+#: luxtide/cli.py:152 luxtide/cli.py:510
+msgid "settings"
+msgstr "ustawienia"
+
+#: luxtide/cli.py:154
+msgid "follows this computer"
+msgstr "podąża za tym komputerem"
+
+#: luxtide/cli.py:156
+#, python-brace-format
+msgid "reference city of {zone}"
+msgstr "miasto odniesienia strefy {zone}"
+
+#: luxtide/cli.py:157
+msgid "reference city of the time zone"
+msgstr "miasto odniesienia strefy czasowej"
+
+#: luxtide/cli.py:160
+#, python-brace-format
+msgid "not updated: {error}"
+msgstr "nie zaktualizowano: {error}"
+
+#: luxtide/cli.py:162
+msgid "off until the location is set (luxtide locate)"
+msgstr "wyłączona, dopóki nie ustawisz położenia (luxtide locate)"
+
+#: luxtide/cli.py:166
+#, python-brace-format
+msgid "cloud cover {cloud} %, {change} % (updated {time})"
+msgstr "zachmurzenie {cloud} %, {change} % (aktualizacja {time})"
+
+#: luxtide/cli.py:170
+#, python-brace-format
+msgid "no forecast: {error}"
+msgstr "brak prognozy: {error}"
+
+#: luxtide/cli.py:172
+msgid "no forecast"
+msgstr "brak prognozy"
+
+#: luxtide/cli.py:174 luxtide/cli.py:198 luxtide/cli.py:455
+msgid "off"
+msgstr "wył."
+
+#: luxtide/cli.py:178
+msgid "disabled"
+msgstr "wyłączony"
+
+#: luxtide/cli.py:180
+msgid "held by brightness keys"
+msgstr "trzymany klawiszami jasności"
+
+#: luxtide/cli.py:182
+msgid "asleep"
+msgstr "uśpiony"
+
+#: luxtide/cli.py:190
+msgid "NOT RUNNING (start it: luxtide autostart)"
+msgstr "NIE DZIAŁA (uruchom: luxtide autostart)"
+
+#: luxtide/cli.py:199 luxtide/gui/app.py:1272
+#, python-brace-format
+msgid "{level} of {maximum}"
+msgstr "{level} z {maximum}"
+
+#: luxtide/cli.py:204
+#, python-brace-format
+msgid "{level} (set with the keys) until {time}"
+msgstr "{level} (ustawione klawiszami) do {time}"
+
+#: luxtide/cli.py:207
+#, python-brace-format
+msgid "{level} (nobody typing)"
+msgstr "{level} (nikt nie pisze)"
+
+#: luxtide/cli.py:209
+#, python-brace-format
+msgid "{level}, comes on at {time}"
+msgstr "{level}, zapali się o {time}"
+
+#: luxtide/cli.py:211
+#, python-brace-format
+msgid "{level}, goes off at {time}"
+msgstr "{level}, zgaśnie o {time}"
+
+#: luxtide/cli.py:215
+msgid "none"
+msgstr "brak"
+
+#: luxtide/cli.py:216
+#, python-brace-format
+msgid "{text}  [{via}, idle times: {idle}]"
+msgstr "{text}  [{via}, czas bezczynności: {idle}]"
+
+#: luxtide/cli.py:268
+msgid "no controllable display found"
+msgstr "nie znaleziono ekranu, którym można sterować"
+
+#: luxtide/cli.py:271
+msgid "brightness"
+msgstr "jasność"
+
+#: luxtide/cli.py:271
+msgid "contrast"
+msgstr "kontrast"
+
+#: luxtide/cli.py:277
+#, python-brace-format
+msgid "({delivered}/{total} writes went through)"
+msgstr "(doszło {delivered} z {total} zapisów)"
+
+#: luxtide/cli.py:283
+#, python-brace-format
+msgid "{display}: could not set {what} {level} %"
+msgstr "{display}: nie udało się ustawić: {what} {level} %"
+
+#: luxtide/cli.py:300
+#, python-brace-format
+msgid "{error} (start it: luxtide autostart)"
+msgstr "{error} (uruchom: luxtide autostart)"
+
+#: luxtide/cli.py:319
+#, python-brace-format
+msgid "brightness {level} % {until}"
+msgstr "jasność {level} % {until}"
+
+#: luxtide/cli.py:328 luxtide/cli.py:336
+#, python-brace-format
+msgid "brightness {level} %"
+msgstr "jasność {level} %"
+
+#: luxtide/cli.py:347
+#, python-brace-format
+msgid "paused at {level} % {until}"
+msgstr "wstrzymano na {level} % {until}"
+
+#: luxtide/cli.py:356
+#, python-brace-format
+msgid "back to the schedule: {level} %"
+msgstr "z powrotem według harmonogramu: {level} %"
+
+#: luxtide/cli.py:373
+#, python-brace-format
+msgid "not understood: {what} (expected on, off, auto or a level)"
+msgstr "nie rozumiem: {what} (oczekiwano on, off, auto albo poziomu)"
+
+#: luxtide/cli.py:379
+#, python-brace-format
+msgid "keyboard: {state}"
+msgstr "klawiatura: {state}"
+
+#: luxtide/cli.py:380
+msgid "not controlled"
+msgstr "bez sterowania"
+
+#: luxtide/cli.py:395
+msgid "no DDC bus"
+msgstr "brak magistrali DDC"
+
+#: luxtide/cli.py:396
+msgid "built-in"
+msgstr "wbudowany"
+
+#: luxtide/cli.py:397
+msgid "panel asleep"
+msgstr "panel uśpiony"
+
+#: luxtide/cli.py:397
+msgid "panel on"
+msgstr "panel włączony"
+
+#: luxtide/cli.py:409
+msgid "refresh requested"
+msgstr "zlecono odświeżenie"
+
+#: luxtide/cli.py:417
+msgid "no forecast yet"
+msgstr "jeszcze brak prognozy"
+
+#: luxtide/cli.py:419
+#, python-brace-format
+msgid "{provider}, fetched {time}"
+msgstr "{provider}, pobrano {time}"
+
+#: luxtide/cli.py:436
+#, python-brace-format
+msgid "rise {sunrise}  set {sunset}"
+msgstr "wschód {sunrise}  zachód {sunset}"
+
+#: luxtide/cli.py:454
+#, python-brace-format
+msgid "following this computer's location: {state}"
+msgstr "śledzenie położenia tego komputera: {state}"
+
+#: luxtide/cli.py:455
+msgid "on"
+msgstr "wł."
+
+#: luxtide/cli.py:461
+#, python-brace-format
+msgid "search failed: {error}"
+msgstr "wyszukiwanie nie powiodło się: {error}"
+
+#: luxtide/cli.py:464
+msgid "nothing found"
+msgstr "nic nie znaleziono"
+
+#: luxtide/cli.py:469
+msgid "Save one with: luxtide locate --search NAME --pick N --save"
+msgstr ""
+"Zapisz jeden wynik poleceniem: luxtide locate --search NAZWA --pick N --save"
+
+#: luxtide/cli.py:472
+#, python-brace-format
+msgid "--pick must be 1 to {count}"
+msgstr "--pick musi wynosić od 1 do {count}"
+
+#: luxtide/cli.py:477
+msgid "asking the location service…"
+msgstr "pytam usługę lokalizacji…"
+
+#: luxtide/cli.py:484
+msgid ""
+"That is only a rough estimate (no Wi-Fi?). Better: luxtide locate --search "
+"YOUR-TOWN"
+msgstr ""
+"To tylko zgrubne przybliżenie (brak Wi-Fi?). Lepiej: luxtide locate --search "
+"TWOJA-MIEJSCOWOŚĆ"
+
+#: luxtide/cli.py:490
+#, python-brace-format
+msgid "saved to {path}"
+msgstr "zapisano w {path}"
+
+#: luxtide/cli.py:508
+#, python-brace-format
+msgid "{path}: OK ({latitude}, {longitude} from {source})"
+msgstr "{path}: OK ({latitude}, {longitude}, źródło: {source})"
+
+#: luxtide/cli.py:510
+msgid "time zone"
+msgstr "strefa czasowa"
+
+#: luxtide/cli.py:573
+#, python-brace-format
+msgid "could not change autostart: {error}"
+msgstr "nie udało się zmienić autostartu: {error}"
+
+#: luxtide/cli.py:592
+msgid ""
+"Luxtide: automatic display brightness that follows the sun (DDC/CI and "
+"laptop backlight)."
+msgstr ""
+"Luxtide: automatyczna jasność ekranu, która podąża za słońcem (DDC/CI i "
+"podświetlenie laptopa)."
+
+#: luxtide/cli.py:597
+msgid "run the daemon in the foreground"
+msgstr "uruchom usługę na pierwszym planie"
+
+#: luxtide/cli.py:598
+msgid "log writes instead of doing them"
+msgstr "tylko zapisuj w dzienniku, co byłoby ustawione"
+
+#: luxtide/cli.py:599
+msgid "never show a tray icon"
+msgstr "nigdy nie pokazuj ikony w zasobniku"
+
+#: luxtide/cli.py:602
+msgid ""
+"trace the brightness keys of a laptop to ~/luxtide-trace-HOST.txt (also "
+"LUXTIDE_TRACE=1); costs battery"
+msgstr ""
+"zapisuj działanie klawiszy jasności laptopa w ~/luxtide-trace-HOST.txt "
+"(także LUXTIDE_TRACE=1); zużywa baterię"
+
+#: luxtide/cli.py:607
+msgid "start the daemon the way a login does; --on/--off/--status"
+msgstr "uruchom usługę tak jak przy logowaniu; --on/--off/--status"
+
+#: luxtide/cli.py:609
+msgid "start at login"
+msgstr "uruchamiaj po zalogowaniu"
+
+#: luxtide/cli.py:610
+msgid "do not start at login"
+msgstr "nie uruchamiaj po zalogowaniu"
+
+#: luxtide/cli.py:611
+msgid "print on or off"
+msgstr "wypisz on albo off"
+
+#: luxtide/cli.py:613
+msgid "run the daemon here even when systemd could"
+msgstr "uruchom usługę tutaj, nawet gdy mógłby to zrobić systemd"
+
+#: luxtide/cli.py:616
+msgid "current level and what comes next"
+msgstr "bieżący poziom i co nastąpi"
+
+#: luxtide/cli.py:620
+msgid "set a manual level"
+msgstr "ustaw poziom ręcznie"
+
+#: luxtide/cli.py:623
+msgid "30m, 1h, 21:00 (default: next phase)"
+msgstr "30m, 1h, 21:00 (domyślnie: następna faza)"
+
+#: luxtide/cli.py:627
+msgid "brighter or dimmer by DELTA points"
+msgstr "jaśniej lub ciemniej o DELTA punktów"
+
+#: luxtide/cli.py:631
+msgid ""
+"one step brighter or dimmer, like the brightness keys; good for binding keys "
+"to on a desktop with external monitors"
+msgstr ""
+"o jeden krok jaśniej lub ciemniej, jak klawisze jasności; do przypisania "
+"klawiszom na komputerze z zewnętrznymi monitorami"
+
+#: luxtide/cli.py:636
+msgid "freeze the schedule"
+msgstr "wstrzymaj harmonogram"
+
+#: luxtide/cli.py:637
+msgid "30m, 1h30m, 21:00, phase (default: until resumed)"
+msgstr "30m, 1h30m, 21:00, phase (domyślnie: do wznowienia)"
+
+#: luxtide/cli.py:640
+msgid "back to the schedule"
+msgstr "wróć do harmonogramu"
+
+#: luxtide/cli.py:643
+msgid ""
+"keyboard light: on, off or LEVEL until it is next due to change, or auto"
+msgstr ""
+"podświetlenie klawiatury: on, off albo POZIOM do najbliższej planowej "
+"zmiany, albo auto"
+
+#: luxtide/cli.py:648
+msgid "set DDC contrast once (never scheduled)"
+msgstr "ustaw jednorazowo kontrast DDC (harmonogram go nie zmienia)"
+
+#: luxtide/cli.py:653
+msgid "list detected displays"
+msgstr "wypisz wykryte ekrany"
+
+#: luxtide/cli.py:656
+msgid "show the cloud forecast"
+msgstr "pokaż prognozę zachmurzenia"
+
+#: luxtide/cli.py:657
+msgid "download a fresh forecast now"
+msgstr "pobierz teraz świeżą prognozę"
+
+#: luxtide/cli.py:660
+msgid "print the curve for a day"
+msgstr "wypisz krzywą dla danego dnia"
+
+#: luxtide/cli.py:661
+msgid "YYYY-MM-DD (default: today)"
+msgstr "RRRR-MM-DD (domyślnie: dziś)"
+
+#: luxtide/cli.py:662
+msgid "minutes between rows"
+msgstr "minuty między wierszami"
+
+#: luxtide/cli.py:665
+msgid "find this computer's location; --search a town"
+msgstr "znajdź położenie tego komputera; --search: wyszukaj miejscowość"
+
+#: luxtide/cli.py:666
+msgid "look up a town or village instead"
+msgstr "zamiast tego wyszukaj miasto lub wieś"
+
+#: luxtide/cli.py:668
+msgid "with --search --save: which result to save (default 1)"
+msgstr "z --search --save: który wynik zapisać (domyślnie 1)"
+
+#: luxtide/cli.py:669
+msgid "save the result to the settings"
+msgstr "zapisz wynik w ustawieniach"
+
+#: luxtide/cli.py:671
+msgid "keep the location up to date from the location service"
+msgstr "aktualizuj położenie na bieżąco z usługi lokalizacji"
+
+#: luxtide/cli.py:672
+msgid "seconds to wait for a fix"
+msgstr "ile sekund czekać na ustalenie pozycji"
+
+#: luxtide/cli.py:675
+msgid "check the settings file"
+msgstr "sprawdź plik ustawień"
+
+#: luxtide/cli.py:677
+msgid "print its location"
+msgstr "wypisz jego ścieżkę"
+
+#: luxtide/cli.py:678
+msgid "print it in canonical form"
+msgstr "wypisz go w postaci kanonicznej"
+
+#: luxtide/cli.py:715
+msgid "dim -c needs a value from 1 to 100"
+msgstr "dim -c wymaga wartości od 1 do 100"
+
+#: luxtide/cli.py:727
+#, python-brace-format
+msgid ""
+"not understood: {what}\n"
+"expected 1-100, +N, -N, up, down, -c N, status, pause, resume (dim --help)"
+msgstr ""
+"nie rozumiem: {what}\n"
+"oczekiwano 1-100, +N, -N, up, down, -c N, status, pause, resume (dim --help)"
+
+#: luxtide/config.py:156
+msgid "[location] latitude and longitude must be set together"
+msgstr "[location] szerokość i długość geograficzną trzeba podać razem"
+
+#: luxtide/config.py:167
+#, python-brace-format
+msgid "[display:{key}] minimum is above maximum"
+msgstr "[display:{key}] minimum jest wyżej niż maksimum"
+
+#: luxtide/config.py:216 luxtide/config.py:219
+#, python-brace-format
+msgid "expected a whole number from {low} to {high}"
+msgstr "oczekiwano liczby całkowitej od {low} do {high}"
+
+#: luxtide/config.py:229 luxtide/config.py:232
+#, python-brace-format
+msgid "expected a number from {low} to {high}"
+msgstr "oczekiwano liczby od {low} do {high}"
+
+#: luxtide/config.py:242
+msgid "expected yes or no"
+msgstr "oczekiwano yes albo no"
+
+#: luxtide/config.py:249
+#, python-brace-format
+msgid "expected one of: {choices}"
+msgstr "oczekiwano jednego z: {choices}"
+
+#: luxtide/config.py:259
+msgid "expected a time of day such as 18:30"
+msgstr "oczekiwano godziny, np. 18:30"
+
+#: luxtide/config.py:268
+msgid "expected yes, no or auto"
+msgstr "oczekiwano yes, no albo auto"
+
+#: luxtide/config.py:390
+msgid "expected minutes from 1 to 1440, separated by commas"
+msgstr "oczekiwano minut od 1 do 1440, oddzielonych przecinkami"
+
+#: luxtide/config.py:400
+#, python-brace-format
+msgid "{origin}: [{section}] needs a display name"
+msgstr "{origin}: [{section}] wymaga nazwy ekranu"
+
+#: luxtide/daemon.py:859
+#, python-brace-format
+msgid "settings are broken: {error}"
+msgstr "ustawienia są błędne: {error}"
+
+#: luxtide/daemon.py:982 luxtide/keyboard.py:379
+msgid "no keyboard light was found"
+msgstr "nie znaleziono podświetlenia klawiatury"
+
+#: luxtide/daemon.py:992
+msgid "weather is disabled in the settings"
+msgstr "pogoda jest wyłączona w ustawieniach"
+
+#: luxtide/gui/app.py:45
+msgid ""
+"Drag the round handles to change levels and the square ones to widen or "
+"narrow the ramps."
+msgstr ""
+"Przeciągaj okrągłe uchwyty, żeby zmienić poziomy, a kwadratowe, żeby "
+"wydłużyć lub skrócić przejścia."
+
+#: luxtide/gui/app.py:180
+#, python-brace-format
+msgid "The unreadable file was kept as {name}."
+msgstr "Nieczytelny plik zachowano jako {name}."
+
+#: luxtide/gui/app.py:183
+#, python-brace-format
+msgid "Saved to {path}"
+msgstr "Zapisano w {path}"
+
+#: luxtide/gui/app.py:185
+#, python-brace-format
+msgid "Could not save: {error}"
+msgstr "Nie udało się zapisać: {error}"
+
+#: luxtide/gui/app.py:232
+#, python-brace-format
+msgid "Reloaded {path}: changed outside this window"
+msgstr "Wczytano ponownie {path}: zmieniony poza tym oknem"
+
+#: luxtide/gui/app.py:242
+msgid "Back to the schedule"
+msgstr "Wróć do harmonogramu"
+
+#: luxtide/gui/app.py:245 luxtide/gui/app.py:464 luxtide/gui/app.py:1526
+msgid "Pause automatic brightness"
+msgstr "Wstrzymaj automatyczną jasność"
+
+#: luxtide/gui/app.py:258
+msgid "Levels"
+msgstr "Poziomy"
+
+#: luxtide/gui/app.py:259
+msgid "Transition"
+msgstr "Przejście"
+
+#: luxtide/gui/app.py:260
+msgid "Weather"
+msgstr "Pogoda"
+
+#: luxtide/gui/app.py:261
+msgid "Location"
+msgstr "Położenie"
+
+#: luxtide/gui/app.py:262
+msgid "Displays"
+msgstr "Ekrany"
+
+#: luxtide/gui/app.py:263
+msgid "DDC/CI monitors"
+msgstr "Monitory DDC/CI"
+
+#: luxtide/gui/app.py:264
+msgid "Laptop backlight"
+msgstr "Podświetlenie laptopa"
+
+#: luxtide/gui/app.py:265 luxtide/gui/app.py:1594
+msgid "Keyboard light"
+msgstr "Podświetlenie klawiatury"
+
+#: luxtide/gui/app.py:267
+msgid "General"
+msgstr "Ogólne"
+
+#: luxtide/gui/app.py:336
+msgid "Start"
+msgstr "Uruchom"
+
+#: luxtide/gui/app.py:344
+msgid ""
+"Where are you? With the reference city of your time zone the sun times are "
+"roughly right, but the weather cannot be used."
+msgstr ""
+"Gdzie jesteś? Z miastem odniesienia twojej strefy czasowej godziny wschodu i "
+"zachodu są mniej więcej trafne, ale nie da się korzystać z pogody."
+
+#: luxtide/gui/app.py:347 luxtide/gui/app.py:936
+msgid "Find my location…"
+msgstr "Znajdź moje położenie…"
+
+#: luxtide/gui/app.py:355
+msgid ""
+"GNOME's automatic brightness is off. Its light sensor would set the built-in "
+"panel too, and the two would fight. To let the sensor decide instead, turn "
+"off “Control the built-in panel” under Laptop backlight below, then turn "
+"automatic brightness back on in GNOME's power settings."
+msgstr ""
+"Automatyczna jasność GNOME jest wyłączona. Jej czujnik światła też "
+"ustawiałby wbudowany panel i oba by się przepychały. Jeśli wolisz, żeby "
+"decydował czujnik, wyłącz „Steruj wbudowanym panelem” w części Podświetlenie "
+"laptopa poniżej, a potem włącz z powrotem automatyczną jasność w "
+"ustawieniach zasilania GNOME."
+
+#: luxtide/gui/app.py:366
+msgid "Got it"
+msgstr "Rozumiem"
+
+#: luxtide/gui/app.py:400
+#, python-brace-format
+msgid ""
+"The settings file could not be read: {error}\n"
+"The defaults are shown; the first change replaces the file (a copy is kept)."
+msgstr ""
+"Nie udało się odczytać pliku ustawień: {error}\n"
+"Pokazano wartości domyślne; pierwsza zmiana zastąpi plik (kopia zostanie "
+"zachowana)."
+
+#: luxtide/gui/app.py:406
+msgid ""
+"The background service is not running, so nothing adjusts the brightness "
+"right now."
+msgstr "Usługa w tle nie działa, więc teraz nic nie dostosowuje jasności."
+
+#: luxtide/gui/app.py:411
+#, python-brace-format
+msgid "The service rejected the settings: {error}"
+msgstr "Usługa odrzuciła ustawienia: {error}"
+
+#: luxtide/gui/app.py:420
+msgid "Service not running"
+msgstr "Usługa nie działa"
+
+#: luxtide/gui/app.py:428
+msgid "Following the sun"
+msgstr "Podąża za słońcem"
+
+#: luxtide/gui/app.py:429
+#, python-brace-format
+msgid "Manual until {time}"
+msgstr "Ręcznie do {time}"
+
+#: luxtide/gui/app.py:430
+msgid "Manual"
+msgstr "Ręcznie"
+
+#: luxtide/gui/app.py:431
+#, python-brace-format
+msgid "Paused until {time}"
+msgstr "Wstrzymane do {time}"
+
+#: luxtide/gui/app.py:432
+msgid "Paused until resumed"
+msgstr "Wstrzymane do wznowienia"
+
+#: luxtide/gui/app.py:433
+msgid "Trying a level"
+msgstr "Próba poziomu"
+
+#: luxtide/gui/app.py:436
+msgid "Brightness keys"
+msgstr "Klawisze jasności"
+
+#: luxtide/gui/app.py:437
+msgid "Built-in display, brightness keys"
+msgstr "Wbudowany ekran, klawisze jasności"
+
+#: luxtide/gui/app.py:438
+#, python-brace-format
+msgid "{what} until {time}"
+msgstr "{what} do {time}"
+
+#: luxtide/gui/app.py:443
+#, python-brace-format
+msgid "Next {level} % at {time}"
+msgstr "Następnie {level} % o {time}"
+
+#: luxtide/gui/app.py:446
+#, python-brace-format
+msgid "Schedule says {level} %"
+msgstr "Według harmonogramu {level} %"
+
+#: luxtide/gui/app.py:448
+#, python-brace-format
+msgid "sunrise {sunrise}, sunset {sunset}"
+msgstr "wschód {sunrise}, zachód {sunset}"
+
+#: luxtide/gui/app.py:452
+#, python-brace-format
+msgid "cloud {cloud} %"
+msgstr "zachmurzenie {cloud} %"
+
+#: luxtide/gui/app.py:472 luxtide/gui/app.py:1528
+msgid "For"
+msgstr "Przez"
+
+#: luxtide/gui/app.py:474 luxtide/gui/app.py:1534
+msgid "minutes"
+msgstr "minut"
+
+#: luxtide/gui/app.py:475 luxtide/gui/app.py:1561 luxtide/tray.py:340
+msgid "Pause"
+msgstr "Wstrzymaj"
+
+#: luxtide/gui/app.py:480 luxtide/tray.py:331
+msgid "Until the next phase"
+msgstr "Do następnej fazy"
+
+#: luxtide/gui/app.py:481 luxtide/tray.py:336
+msgid "Until resumed"
+msgstr "Do wznowienia"
+
+#: luxtide/gui/app.py:526
+msgid "Previous day"
+msgstr "Poprzedni dzień"
+
+#: luxtide/gui/app.py:528
+msgid "Next day"
+msgstr "Następny dzień"
+
+#: luxtide/gui/app.py:532
+msgid "Today"
+msgstr "Dziś"
+
+#. Translators: the winter solstice, as a short date.
+#: luxtide/gui/app.py:535
+msgid "Dec 21"
+msgstr "21 gru"
+
+#. Translators: the summer solstice, as a short date.
+#: luxtide/gui/app.py:538
+msgid "Jun 21"
+msgstr "21 cze"
+
+#: luxtide/gui/app.py:546
+msgid "Reset curve"
+msgstr "Przywróć krzywą"
+
+#: luxtide/gui/app.py:547
+#, python-brace-format
+msgid ""
+"Back to the default curve: {day} / {twilight} / {night} %, ramps of ±"
+"{minutes} min, geometric shape. Location, weather and displays stay as they "
+"are."
+msgstr ""
+"Powrót do domyślnej krzywej: {day} / {twilight} / {night} %, przejścia po ±"
+"{minutes} min, kształt geometryczny. Położenie, pogoda i ekrany zostają bez "
+"zmian."
+
+#: luxtide/gui/app.py:553
+msgid "Perceived scale"
+msgstr "Skala postrzegana"
+
+#: luxtide/gui/app.py:554
+msgid "Vertical axis in CIE lightness, closer to what the eye sees"
+msgstr "Oś pionowa w jasności CIE, bliżej tego, co widzi oko"
+
+#: luxtide/gui/app.py:565
+msgid "The curve already has the default values."
+msgstr "Krzywa ma już wartości domyślne."
+
+#: luxtide/gui/app.py:571
+msgid ""
+"Curve back to the defaults. “Undo my changes” at the bottom restores the "
+"curve you had when this window opened."
+msgstr ""
+"Przywrócono domyślną krzywą. „Cofnij moje zmiany” na dole przywraca krzywą "
+"sprzed otwarcia tego okna."
+
+#: luxtide/gui/app.py:623
+msgid "No location"
+msgstr "Brak położenia"
+
+#: luxtide/gui/app.py:683
+msgid "At sunrise and sunset"
+msgstr "O wschodzie i zachodzie"
+
+#: luxtide/gui/app.py:683
+msgid "Day"
+msgstr "Dzień"
+
+#: luxtide/gui/app.py:684
+msgid "Night"
+msgstr "Noc"
+
+#: luxtide/gui/app.py:691
+msgid "Try"
+msgstr "Wypróbuj"
+
+#: luxtide/gui/app.py:692
+msgid "Show this level on the displays for a moment"
+msgstr "Pokaż na chwilę ten poziom na ekranach"
+
+#: luxtide/gui/app.py:702
+msgid ""
+"Percent of the display's range. 1 % is the floor: zero can switch some "
+"backlights off entirely."
+msgstr ""
+"Procent zakresu ekranu. 1 % to minimum: zero potrafi całkiem wyłączyć "
+"niektóre podświetlenia."
+
+#: luxtide/gui/app.py:706
+msgid "Step"
+msgstr "Krok"
+
+#: luxtide/gui/app.py:709
+msgid ""
+"% of the current level, at least 1 point: Brighter and Dimmer, the scroll "
+"wheel over the tray icon and, on GNOME and Plasma, the brightness keys"
+msgstr ""
+"% bieżącego poziomu, co najmniej 1 punkt: Jaśniej i Ciemniej, kółko myszy "
+"nad ikoną w zasobniku oraz, w GNOME i Plasmie, klawisze jasności"
+
+#: luxtide/gui/app.py:782
+msgid "Around sunrise and sunset"
+msgstr "Wokół wschodu i zachodu słońca"
+
+#: luxtide/gui/app.py:782
+msgid "By the height of the sun"
+msgstr "Według wysokości słońca"
+
+#: luxtide/gui/app.py:784
+msgid "Ramps"
+msgstr "Przejścia"
+
+#: luxtide/gui/app.py:786
+msgid "Smooth (otherwise jump between levels)"
+msgstr "Płynne (inaczej skok między poziomami)"
+
+#: luxtide/gui/app.py:792
+msgid "Ramp length"
+msgstr "Długość przejścia"
+
+#: luxtide/gui/app.py:795
+msgid "minutes before and after sunrise and sunset"
+msgstr "minut przed i po wschodzie i zachodzie słońca"
+
+#: luxtide/gui/app.py:801
+msgid "night below"
+msgstr "noc poniżej"
+
+#: luxtide/gui/app.py:802
+msgid "twilight at"
+msgstr "półmrok przy"
+
+#: luxtide/gui/app.py:803
+msgid "day above"
+msgstr "dzień powyżej"
+
+#: luxtide/gui/app.py:809
+msgid "Sun height"
+msgstr "Wysokość słońca"
+
+#: luxtide/gui/app.py:816
+msgid "linear"
+msgstr "liniowy"
+
+#: luxtide/gui/app.py:818
+msgid "geometric"
+msgstr "geometryczny"
+
+#: luxtide/gui/app.py:821
+msgid "Ramp shape"
+msgstr "Kształt przejścia"
+
+#: luxtide/gui/app.py:822
+msgid ""
+"Geometric looks even to the eye on displays whose units are linear in light; "
+"linear lingers bright and then drops."
+msgstr ""
+"Geometryczny wygląda dla oka równo na ekranach, których jednostki są liniowe "
+"względem światła; liniowy długo trzyma jasno, a potem gwałtownie spada."
+
+#: luxtide/gui/app.py:853
+msgid "Dim on cloudy days"
+msgstr "Przyciemniaj w pochmurne dni"
+
+#: luxtide/gui/app.py:863
+msgid "At full cloud cover"
+msgstr "Przy pełnym zachmurzeniu"
+
+#: luxtide/gui/app.py:864
+msgid ""
+"Thinner cloud dims proportionally less. The effect fades out towards night "
+"and never goes below the night level."
+msgstr ""
+"Cieńsze chmury przyciemniają proporcjonalnie mniej. Efekt słabnie ku nocy i "
+"nigdy nie schodzi poniżej poziomu nocnego."
+
+#: luxtide/gui/app.py:871
+msgid "Refresh every"
+msgstr "Odświeżaj co"
+
+#: luxtide/gui/app.py:872
+msgid ""
+"minutes (the local model updates every 3 hours; hourly catches each run "
+"promptly)"
+msgstr ""
+"minut (lokalny model liczy się co 3 godziny; odświeżanie co godzinę szybko "
+"łapie każde przeliczenie)"
+
+#: luxtide/gui/app.py:878
+msgid "Refresh now"
+msgstr "Odśwież teraz"
+
+#: luxtide/gui/app.py:883
+msgid ""
+"Forecast from open-meteo.com. It receives your location rounded to about 1 "
+"km, and nothing else."
+msgstr ""
+"Prognoza z open-meteo.com. Dostaje tylko twoje położenie zaokrąglone do "
+"około 1 km."
+
+#: luxtide/gui/app.py:888
+msgid ""
+"Off until your location is set (Location, below): cloud cover in the "
+"reference city of your time zone says little about your sky."
+msgstr ""
+"Wyłączona, dopóki nie ustawisz położenia (Położenie, poniżej): zachmurzenie "
+"w mieście odniesienia twojej strefy czasowej mówi niewiele o twoim niebie."
+
+#: luxtide/gui/app.py:900
+msgid "Off."
+msgstr "Wyłączona."
+
+#: luxtide/gui/app.py:902
+msgid "Waiting for your location."
+msgstr "Czekam na twoje położenie."
+
+#: luxtide/gui/app.py:904
+msgid "The service fetches the forecast once it runs."
+msgstr "Usługa pobierze prognozę, gdy zacznie działać."
+
+#: luxtide/gui/app.py:907
+#, python-brace-format
+msgid ""
+"Cloud cover now {cloud} %, brightness {change} %. Updated {time} "
+"({provider})."
+msgstr ""
+"Zachmurzenie teraz {cloud} %, jasność {change} %. Zaktualizowano {time} "
+"({provider})."
+
+#: luxtide/gui/app.py:912
+#, python-brace-format
+msgid "No forecast: {error}"
+msgstr "Brak prognozy: {error}"
+
+#: luxtide/gui/app.py:914
+msgid "No forecast yet."
+msgstr "Jeszcze brak prognozy."
+
+#: luxtide/gui/app.py:947
+msgid "Use the reference city of my time zone"
+msgstr "Użyj miasta odniesienia mojej strefy czasowej"
+
+#: luxtide/gui/app.py:954
+msgid "Latitude"
+msgstr "Szerokość"
+
+#: luxtide/gui/app.py:954
+msgid "degrees, north positive"
+msgstr "stopnie, północ dodatnio"
+
+#: luxtide/gui/app.py:955
+msgid "Longitude"
+msgstr "Długość"
+
+#: luxtide/gui/app.py:955
+msgid "degrees, east positive"
+msgstr "stopnie, wschód dodatnio"
+
+#: luxtide/gui/app.py:958
+msgid "Time zone"
+msgstr "Strefa czasowa"
+
+#: luxtide/gui/app.py:958
+msgid "empty = follow the system"
+msgstr "puste = jak w systemie"
+
+#: luxtide/gui/app.py:960
+msgid "Keep it up to date"
+msgstr "Aktualizuj na bieżąco"
+
+#: luxtide/gui/app.py:961
+msgid ""
+"for laptops: asks the location service at start-up and when the network "
+"changes, and takes only fixes within 3 km"
+msgstr ""
+"dla laptopów: pyta usługę lokalizacji przy starcie i przy zmianie sieci, i "
+"przyjmuje tylko pozycje dokładne do 3 km"
+
+#: luxtide/gui/app.py:1044
+#, python-brace-format
+msgid ""
+"Using {city}, the reference city of {zone}. Sunrise and sunset may be off by "
+"up to half an hour, and the weather correction stays off: cloud cover there "
+"says little about your sky."
+msgstr ""
+"Położenie: {city}, miasto odniesienia strefy {zone}. Wschód i zachód mogą "
+"się rozjeżdżać nawet o pół godziny, a poprawka pogodowa zostaje wyłączona: "
+"zachmurzenie tam mówi niewiele o twoim niebie."
+
+#: luxtide/gui/app.py:1050
+#, python-brace-format
+msgid "{zone} has no reference city: find your location or enter coordinates."
+msgstr ""
+"Strefa {zone} nie ma miasta odniesienia: znajdź swoje położenie albo wpisz "
+"współrzędne."
+
+#: luxtide/gui/app.py:1060
+msgid ""
+"This position is only a rough estimate: search for your town or click on the "
+"map for a better one."
+msgstr ""
+"To położenie jest tylko zgrubnym przybliżeniem: wyszukaj swoją miejscowość "
+"albo kliknij na mapie, żeby było dokładniejsze."
+
+#: luxtide/gui/app.py:1064
+msgid ""
+"Coordinates stay on this computer, except for the rounded weather request "
+"and the location service's Wi-Fi lookup."
+msgstr ""
+"Współrzędne zostają na tym komputerze, poza zaokrąglonym zapytaniem o pogodę "
+"i sprawdzaniem sieci Wi-Fi przez usługę lokalizacji."
+
+#: luxtide/gui/app.py:1066
+msgid ""
+"Coordinates stay on this computer, except for the rounded weather request."
+msgstr ""
+"Współrzędne zostają na tym komputerze, poza zaokrąglonym zapytaniem o pogodę."
+
+#: luxtide/gui/app.py:1069
+#, python-brace-format
+msgid "Last automatic update failed: {error}"
+msgstr "Ostatnia automatyczna aktualizacja nie powiodła się: {error}"
+
+#: luxtide/gui/app.py:1078 luxtide/gui/app.py:1093
+msgid "Start the service to list displays."
+msgstr "Uruchom usługę, żeby zobaczyć ekrany."
+
+#: luxtide/gui/app.py:1092
+msgid "No controllable display found."
+msgstr "Nie znaleziono ekranu, którym można sterować."
+
+#: luxtide/gui/app.py:1096
+msgid "Enabled"
+msgstr "Włączony"
+
+#: luxtide/gui/app.py:1097
+msgid "Offset"
+msgstr "Przesunięcie"
+
+#: luxtide/gui/app.py:1103
+#, python-brace-format
+msgid "{method} · settings name {key}"
+msgstr "{method} · nazwa w ustawieniach {key}"
+
+#: luxtide/gui/app.py:1112
+msgid "Points added to the common level, to match displays"
+msgstr "Punkty dodawane do wspólnego poziomu, żeby wyrównać ekrany"
+
+#: luxtide/gui/app.py:1142
+msgid "Control monitors over DDC/CI"
+msgstr "Steruj monitorami przez DDC/CI"
+
+#: luxtide/gui/app.py:1143
+msgid "Repeat each write"
+msgstr "Powtarzaj każdy zapis"
+
+#: luxtide/gui/app.py:1144
+msgid "times; against monitors that silently drop frames"
+msgstr "razy; na monitory, które po cichu gubią ramki"
+
+#: luxtide/gui/app.py:1145
+msgid "Retries on error"
+msgstr "Ponowienia przy błędzie"
+
+#: luxtide/gui/app.py:1145
+msgid "per write"
+msgstr "na zapis"
+
+#: luxtide/gui/app.py:1146
+msgid "Bus delay multiplier"
+msgstr "Mnożnik opóźnień magistrali"
+
+#: luxtide/gui/app.py:1148
+msgid "Pause between repeats"
+msgstr "Przerwa między powtórzeniami"
+
+#: luxtide/gui/app.py:1148 luxtide/gui/app.py:1226
+msgid "seconds"
+msgstr "sekund"
+
+#: luxtide/gui/app.py:1149
+msgid "Re-write while dimmed every"
+msgstr "Przy przyciemnieniu zapisuj ponownie co"
+
+#: luxtide/gui/app.py:1150
+msgid "minutes, 0 = never"
+msgstr "minut, 0 = nigdy"
+
+#: luxtide/gui/app.py:1151
+msgid "Monitor falls back to"
+msgstr "Monitor sam wraca do"
+
+#: luxtide/gui/app.py:1152
+msgid "% by itself (no periodic re-writes at this level)"
+msgstr "% (na tym poziomie bez okresowych ponownych zapisów)"
+
+#: luxtide/gui/app.py:1160
+msgid "Re-assert after wake-up"
+msgstr "Ustaw ponownie po wybudzeniu"
+
+#: luxtide/gui/app.py:1161
+msgid "for monitors that restore their own brightness seconds after waking"
+msgstr ""
+"dla monitorów, które kilka sekund po wybudzeniu przywracają własną jasność"
+
+#: luxtide/gui/app.py:1164
+msgid "Skip ddcutil's checks"
+msgstr "Pomijaj sprawdzenia ddcutil"
+
+#: luxtide/gui/app.py:1165
+msgid "faster writes, quieter journal"
+msgstr "szybsze zapisy, cichszy dziennik"
+
+#: luxtide/gui/app.py:1169
+msgid "MCCS version"
+msgstr "Wersja MCCS"
+
+#: luxtide/gui/app.py:1169
+msgid "e.g. 2.0, empty = detect"
+msgstr "np. 2.0, puste = wykryj"
+
+#: luxtide/gui/app.py:1177
+msgid "Control the built-in panel"
+msgstr "Steruj wbudowanym panelem"
+
+#: luxtide/gui/app.py:1179
+msgid "Automatic"
+msgstr "Automatycznie"
+
+#: luxtide/gui/app.py:1183
+msgid "Through"
+msgstr "Przez"
+
+#: luxtide/gui/app.py:1184
+msgid "the desktop's own interface keeps its brightness slider in sync"
+msgstr "z własnym interfejsem pulpitu jego suwak jasności nadąża za zmianami"
+
+#: luxtide/gui/app.py:1186
+msgid "Respect brightness keys"
+msgstr "Uwzględniaj klawisze jasności"
+
+#: luxtide/gui/app.py:1187
+msgid "a change made with the keys holds until the next phase"
+msgstr "zmiana klawiszami obowiązuje do następnej fazy"
+
+#: luxtide/gui/app.py:1195
+msgid "Off by day, on at night"
+msgstr "Wyłączone za dnia, włączone w nocy"
+
+#: luxtide/gui/app.py:1196
+msgid ""
+"at the level last set with the keys; a key press holds until the light is "
+"next due to change"
+msgstr ""
+"na poziomie ostatnio ustawionym klawiszami; naciśnięcie klawisza obowiązuje "
+"do najbliższej planowej zmiany"
+
+#: luxtide/gui/app.py:1199
+msgid "At set hours"
+msgstr "W ustalonych godzinach"
+
+#: luxtide/gui/app.py:1199
+msgid "From sunset to sunrise"
+msgstr "Od zachodu do wschodu słońca"
+
+#. Translators: when the keyboard light is on; followed by a choice.
+#: luxtide/gui/app.py:1204
+msgid "On"
+msgstr "Świeci"
+
+#: luxtide/gui/app.py:1207
+msgid "Comes on"
+msgstr "Zapala się"
+
+#: luxtide/gui/app.py:1208
+msgid "minutes after sunset (negative: before)"
+msgstr "minut po zachodzie słońca (ujemne: przed)"
+
+#: luxtide/gui/app.py:1211
+msgid "Goes off"
+msgstr "Gaśnie"
+
+#: luxtide/gui/app.py:1212
+msgid "minutes after sunrise"
+msgstr "minut po wschodzie słońca"
+
+#: luxtide/gui/app.py:1214
+msgid "Comes on at"
+msgstr "Zapala się o"
+
+#: luxtide/gui/app.py:1215
+msgid "the same time for both: always on"
+msgstr "ta sama godzina w obu polach: świeci zawsze"
+
+#: luxtide/gui/app.py:1217
+msgid "Goes off at"
+msgstr "Gaśnie o"
+
+#: luxtide/gui/app.py:1218
+msgid "Automatically"
+msgstr "Automatycznie"
+
+#: luxtide/gui/app.py:1218
+msgid "No"
+msgstr "Nie"
+
+#: luxtide/gui/app.py:1218
+msgid "Yes"
+msgstr "Tak"
+
+#: luxtide/gui/app.py:1227
+msgid "Off when idle"
+msgstr "Gaśnie przy bezczynności"
+
+#: luxtide/gui/app.py:1228
+msgid "without typing or touching the mouse; back on at the first touch"
+msgstr "bez pisania i ruszania myszą; zapala się przy pierwszym dotknięciu"
+
+#: luxtide/gui/app.py:1263
+msgid "Start the service to control the keyboard light."
+msgstr "Uruchom usługę, żeby sterować podświetleniem klawiatury."
+
+#: luxtide/gui/app.py:1266
+msgid ""
+"No keyboard light found here. Only lights the system can set are supported: "
+"UPower sees none on this computer."
+msgstr ""
+"Nie znaleziono tu podświetlenia klawiatury. Obsługiwane są tylko te, które "
+"system potrafi ustawić: UPower nie widzi żadnego na tym komputerze."
+
+#: luxtide/gui/app.py:1269
+#, python-brace-format
+msgid "Keyboard light found, levels 0–{maximum}."
+msgstr "Znaleziono podświetlenie klawiatury, poziomy 0–{maximum}."
+
+#: luxtide/gui/app.py:1276
+#, python-brace-format
+msgid "Off; comes on at {time}."
+msgstr "Wyłączone; zapali się o {time}."
+
+#: luxtide/gui/app.py:1278
+#, python-brace-format
+msgid "On at {level}; goes off at {time}."
+msgstr "Świeci na {level}; zgaśnie o {time}."
+
+#: luxtide/gui/app.py:1281
+#, python-brace-format
+msgid "On at {level}."
+msgstr "Świeci na {level}."
+
+#: luxtide/gui/app.py:1283
+#, python-brace-format
+msgid "Set with the keys to {level} until {time}."
+msgstr "Ustawione klawiszami na {level} do {time}."
+
+#: luxtide/gui/app.py:1286
+msgid "Off while nobody types."
+msgstr "Zgaszone, dopóki nikt nie pisze."
+
+#: luxtide/gui/app.py:1290
+#, python-brace-format
+msgid ""
+"The keyboard turns its light off by itself after {seconds} s without typing, "
+"so Luxtide leaves that to it."
+msgstr ""
+"Klawiatura sama gasi podświetlenie po {seconds} s bez pisania, więc Luxtide "
+"zostawia to jej."
+
+#: luxtide/gui/app.py:1294
+msgid ""
+"This desktop does not report idle time, so “Off when idle” cannot work here."
+msgstr ""
+"Ten pulpit nie podaje czasu bezczynności, więc „Gaśnie przy bezczynności” tu "
+"nie zadziała."
+
+#: luxtide/gui/app.py:1317
+msgid "Tray icon"
+msgstr "Ikona w zasobniku"
+
+#: luxtide/gui/app.py:1318
+msgid "on GNOME this needs the AppIndicator extension"
+msgstr "w GNOME wymaga rozszerzenia AppIndicator"
+
+#: luxtide/gui/app.py:1320
+msgid "Show the percentage"
+msgstr "Pokazuj procent"
+
+#: luxtide/gui/app.py:1321
+msgid "next to the icon on GNOME, inside it on other desktops"
+msgstr "obok ikony w GNOME, w niej na innych pulpitach"
+
+#: luxtide/gui/app.py:1324
+msgid "Pause durations"
+msgstr "Czasy wstrzymania"
+
+#: luxtide/gui/app.py:1325
+msgid "minutes, comma separated, offered in the tray menu"
+msgstr "minuty, oddzielone przecinkami, do wyboru w menu zasobnika"
+
+#: luxtide/gui/app.py:1328 luxtide/tray.py:344
+msgid "Start at login"
+msgstr "Uruchamiaj po zalogowaniu"
+
+#: luxtide/gui/app.py:1329
+msgid "also in the tray menu and in the desktop's startup settings"
+msgstr "także w menu zasobnika i w ustawieniach autostartu pulpitu"
+
+#: luxtide/gui/app.py:1354
+#, python-brace-format
+msgid "Could not change start at login: {error}"
+msgstr "Nie udało się zmienić uruchamiania po zalogowaniu: {error}"
+
+#: luxtide/gui/app.py:1365
+msgid "Undo my changes"
+msgstr "Cofnij moje zmiany"
+
+#: luxtide/gui/app.py:1366
+msgid "Restore the settings as they were when this window opened"
+msgstr "Przywróć ustawienia sprzed otwarcia tego okna"
+
+#: luxtide/gui/app.py:1369
+msgid "Open file"
+msgstr "Otwórz plik"
+
+#: luxtide/gui/app.py:1415
+#, python-brace-format
+msgid "system ({zone})"
+msgstr "systemowa ({zone})"
+
+#: luxtide/gui/app.py:1494
+msgid "No session bus."
+msgstr "Brak magistrali sesji."
+
+#: luxtide/gui/app.py:1500
+msgid "The service is not running: start it first."
+msgstr "Usługa nie działa: najpierw ją uruchom."
+
+#: luxtide/gui/app.py:1507
+msgid "Could not start the service; is it installed?"
+msgstr "Nie udało się uruchomić usługi; czy jest zainstalowana?"
+
+#: luxtide/gui/app.py:1522
+msgid "Pause brightness"
+msgstr "Wstrzymaj jasność"
+
+#: luxtide/gui/app.py:1537
+msgid "Until"
+msgstr "Do"
+
+#: luxtide/gui/app.py:1559 luxtide/gui/locate_window.py:121
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: luxtide/gui/app.py:1603
+msgid "Turn the keyboard light off by day?"
+msgstr "Wyłączać podświetlenie klawiatury za dnia?"
+
+#: luxtide/gui/app.py:1604
+msgid ""
+"This computer has a keyboard light. Luxtide can turn it off from sunrise to "
+"sunset, and back on at night at the level you last set with the keys; other "
+"hours can be set in the settings. The keys keep working: a change you make "
+"holds until the light is next due to change."
+msgstr ""
+"Ten komputer ma podświetlaną klawiaturę. Luxtide może wyłączać podświetlenie "
+"od wschodu do zachodu słońca i włączać je w nocy na poziomie, który ostatnio "
+"ustawiono klawiszami; inne godziny można wybrać w ustawieniach. Klawisze "
+"dalej działają: twoja zmiana obowiązuje do najbliższej planowej zmiany."
+
+#: luxtide/gui/app.py:1611
+#, python-brace-format
+msgid "Also turn it off after {seconds} s without typing"
+msgstr "Gaś je też po {seconds} s bez pisania"
+
+#: luxtide/gui/app.py:1623
+#, python-brace-format
+msgid ""
+"The keyboard itself turns its light off after {seconds} s without typing."
+msgstr "Klawiatura sama gasi podświetlenie po {seconds} s bez pisania."
+
+#: luxtide/gui/app.py:1633
+msgid "Don't ask again"
+msgstr "Nie pytaj więcej"
+
+#: luxtide/gui/app.py:1635
+msgid "Not now"
+msgstr "Nie teraz"
+
+#: luxtide/gui/app.py:1637
+msgid "Turn on"
+msgstr "Włącz"
+
+#: luxtide/gui/app.py:1657
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Nie udało się zapisać ustawień: {error}"
+
+#: luxtide/gui/locate_window.py:63
+msgid "Find my location"
+msgstr "Znajdź moje położenie"
+
+#: luxtide/gui/locate_window.py:76
+msgid "Use this computer's location"
+msgstr "Użyj położenia tego komputera"
+
+#: luxtide/gui/locate_window.py:81
+msgid "Best on a laptop with Wi-Fi: usually within tens of metres."
+msgstr ""
+"Najlepiej na laptopie z Wi-Fi: zwykle z dokładnością do kilkudziesięciu "
+"metrów."
+
+#: luxtide/gui/locate_window.py:88
+msgid "Or search for your town or village"
+msgstr "Albo wyszukaj swoje miasto lub wieś"
+
+#: luxtide/gui/locate_window.py:106
+msgid "Click the map to put the dot exactly where you are."
+msgstr "Kliknij mapę, żeby postawić kropkę dokładnie tam, gdzie jesteś."
+
+#: luxtide/gui/locate_window.py:108
+msgid "Install libshumate to pick the place on a map."
+msgstr "Zainstaluj libshumate, żeby wybierać miejsce na mapie."
+
+#: luxtide/gui/locate_window.py:123
+msgid "Use this location"
+msgstr "Użyj tego położenia"
+
+#: luxtide/gui/locate_window.py:132
+msgid ""
+"The location service looks up the Wi-Fi networks in range in BeaconDB; the "
+"search goes to open-meteo.com; map tiles come from openstreetmap.org. Only "
+"when you use them."
+msgstr ""
+"Usługa lokalizacji sprawdza pobliskie sieci Wi-Fi w BeaconDB; wyszukiwanie "
+"trafia do open-meteo.com; kafelki mapy pochodzą z openstreetmap.org. Tylko "
+"wtedy, gdy z nich korzystasz."
+
+#: luxtide/gui/locate_window.py:194
+msgid "No place chosen yet."
+msgstr "Jeszcze nie wybrano miejsca."
+
+#: luxtide/gui/locate_window.py:222
+msgid "Asking the location service…"
+msgstr "Pytam usługę lokalizacji…"
+
+#: luxtide/gui/locate_window.py:229
+#, python-brace-format
+msgid "Found, {accuracy}; refining…"
+msgstr "Znaleziono, {accuracy}; doprecyzowuję…"
+
+#: luxtide/gui/locate_window.py:237
+msgid "No position."
+msgstr "Brak pozycji."
+
+#: luxtide/gui/locate_window.py:241
+#, python-brace-format
+msgid "Found, {accuracy}."
+msgstr "Znaleziono, {accuracy}."
+
+#: luxtide/gui/locate_window.py:245
+#, python-brace-format
+msgid ""
+"Only a rough estimate ({accuracy}), probably from the internet address. "
+"Search for your town or click on the map."
+msgstr ""
+"Tylko zgrubne przybliżenie ({accuracy}), pewnie z adresu internetowego. "
+"Wyszukaj swoją miejscowość albo kliknij na mapie."
+
+#: luxtide/gui/locate_window.py:258
+msgid "Searching…"
+msgstr "Szukam…"
+
+#: luxtide/gui/locate_window.py:265
+#, python-brace-format
+msgid "Search failed: {error}"
+msgstr "Wyszukiwanie nie powiodło się: {error}"
+
+#: luxtide/gui/locate_window.py:271
+msgid "Nothing found."
+msgstr "Nic nie znaleziono."
+
+#: luxtide/keyboard.py:380
+msgid "the keyboard light is turned off in the settings"
+msgstr "podświetlenie klawiatury jest wyłączone w ustawieniach"
+
+#: luxtide/locate.py:82
+msgid "accuracy unknown"
+msgstr "dokładność nieznana"
+
+#: luxtide/locate.py:170
+msgid ""
+"The location service (GeoClue) is not installed. Search for your town or "
+"click on the map instead."
+msgstr ""
+"Usługa lokalizacji (GeoClue) nie jest zainstalowana. Zamiast tego wyszukaj "
+"swoją miejscowość albo kliknij na mapie."
+
+#: luxtide/locate.py:174
+msgid ""
+"The location service refused. On GNOME turn on Settings → Privacy → Location "
+"Services; elsewhere search for your town or use the map."
+msgstr ""
+"Usługa lokalizacji odmówiła. W GNOME włącz Ustawienia → Prywatność → Usługi "
+"położenia; gdzie indziej wyszukaj swoją miejscowość albo użyj mapy."
+
+#: luxtide/locate.py:176
+#, python-brace-format
+msgid "The location service failed: {error}"
+msgstr "Usługa lokalizacji zawiodła: {error}"
+
+#: luxtide/locate.py:318
+#, python-brace-format
+msgid ""
+"No position within {seconds} s. Without Wi-Fi the location service may have "
+"nothing to go on."
+msgstr ""
+"Brak pozycji w ciągu {seconds} s. Bez Wi-Fi usługa lokalizacji może nie mieć "
+"się na czym oprzeć."
+
+#: luxtide/locate.py:369
+msgid "entered by hand"
+msgstr "wpisane ręcznie"
+
+#: luxtide/locate.py:369
+msgid "location service"
+msgstr "usługa lokalizacji"
+
+#: luxtide/locate.py:370
+msgid "picked on the map"
+msgstr "wybrane na mapie"
+
+#: luxtide/locate.py:370
+msgid "place search"
+msgstr "wyszukiwanie miejscowości"
+
+#: luxtide/policy.py:121
+msgid "that moment has already passed"
+msgstr "ta chwila już minęła"
+
+#: luxtide/tray.py:133
+#, python-brace-format
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n} minuta"
+msgstr[1] "{n} minuty"
+msgstr[2] "{n} minut"
+
+#: luxtide/tray.py:136
+#, python-brace-format
+msgid "{n} hour"
+msgid_plural "{n} hours"
+msgstr[0] "{n} godzina"
+msgstr[1] "{n} godziny"
+msgstr[2] "{n} godzin"
+
+#: luxtide/tray.py:137
+#, python-brace-format
+msgid "{hours} h {minutes} min"
+msgstr "{hours} godz. {minutes} min"
+
+#: luxtide/tray.py:156
+msgid "Settings error"
+msgstr "Błąd ustawień"
+
+#: luxtide/tray.py:158
+msgid "Starting…"
+msgstr "Uruchamianie…"
+
+#: luxtide/tray.py:163
+#, python-brace-format
+msgid "Manual {level} % until {time}"
+msgstr "Ręcznie {level} % do {time}"
+
+#: luxtide/tray.py:164
+#, python-brace-format
+msgid "Manual {level} %"
+msgstr "Ręcznie {level} %"
+
+#: luxtide/tray.py:166
+#, python-brace-format
+msgid "Paused at {level} % until {time}"
+msgstr "Wstrzymano na {level} % do {time}"
+
+#: luxtide/tray.py:167
+#, python-brace-format
+msgid "Paused at {level} %"
+msgstr "Wstrzymano na {level} %"
+
+#: luxtide/tray.py:169
+#, python-brace-format
+msgid "Trying {level} %"
+msgstr "Próba {level} %"
+
+#: luxtide/tray.py:170
+#, python-brace-format
+msgid "Brightness {level} %"
+msgstr "Jasność {level} %"
+
+#: luxtide/tray.py:184
+#, python-brace-format
+msgid "Next: {level} % at {time}"
+msgstr "Następnie: {level} % o {time}"
+
+#: luxtide/tray.py:189
+#, python-brace-format
+msgid "Other displays: {level} %"
+msgstr "Inne ekrany: {level} %"
+
+#: luxtide/tray.py:193
+msgid "Weather off: set your location"
+msgstr "Pogoda wyłączona: ustaw położenie"
+
+#: luxtide/tray.py:198
+#, python-brace-format
+msgid "Cloud cover {cloud} %"
+msgstr "Zachmurzenie {cloud} %"
+
+#: luxtide/tray.py:201
+msgid "Weather unavailable"
+msgstr "Pogoda niedostępna"
+
+#: luxtide/tray.py:205
+#, python-brace-format
+msgid "Sunrise {sunrise}, sunset {sunset}"
+msgstr "Wschód {sunrise}, zachód {sunset}"
+
+#: luxtide/tray.py:209
+#, python-brace-format
+msgid "Not responding: {names}"
+msgstr "Nie odpowiada: {names}"
+
+#: luxtide/tray.py:292
+msgid "Open settings…"
+msgstr "Otwórz ustawienia…"
+
+#: luxtide/tray.py:305
+msgid "Brighter"
+msgstr "Jaśniej"
+
+#: luxtide/tray.py:307
+msgid "Dimmer"
+msgstr "Ciemniej"
+
+#: luxtide/tray.py:309
+msgid "Set brightness"
+msgstr "Ustaw jasność"
+
+#: luxtide/tray.py:311
+msgid "Set your location…"
+msgstr "Ustaw położenie…"
+
+#: luxtide/tray.py:313
+msgid "Back to schedule"
+msgstr "Wróć do harmonogramu"
+
+#: luxtide/tray.py:314
+msgid "Resume now"
+msgstr "Wznów teraz"
+
+#: luxtide/tray.py:316
+#, python-brace-format
+msgid "Extend pause by {minutes} min"
+msgstr "Przedłuż wstrzymanie o {minutes} min"
+
+#: luxtide/tray.py:326
+#, python-brace-format
+msgid "{duration} (last used)"
+msgstr "{duration} (ostatnio)"
+
+#: luxtide/tray.py:339
+msgid "Custom…"
+msgstr "Własny czas…"
+
+#: luxtide/tray.py:340
+msgid "Change pause"
+msgstr "Zmień wstrzymanie"
+
+#: luxtide/tray.py:346
+msgid "Settings…"
+msgstr "Ustawienia…"
+
+#: luxtide/tray.py:347
+msgid "Hide this icon"
+msgstr "Ukryj tę ikonę"
+
+#: luxtide/weather.py:95
+#, python-brace-format
+msgid "unexpected response: {error}"
+msgstr "nieoczekiwana odpowiedź: {error}"
+
+#: luxtide/weather.py:97
+msgid "forecast has no cloud cover data"
+msgstr "prognoza nie zawiera danych o zachmurzeniu"
+
+#: luxtide/weather.py:114
+msgid "request refused"
+msgstr "zapytanie odrzucone"

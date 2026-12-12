@@ -100,17 +100,23 @@ follow_manual = yes
 [keyboard]
 # The keyboard light of a laptop, where the system can control it (UPower).
 # yes = off by day, on at night at the level last set with the keys; a
-# change made with the keys holds until the next sunrise or sunset.
+# change made with the keys holds until the light is next due to change.
 enabled = no
+# sun = on from sunset to sunrise; hours = on from on_at to off_at.
+schedule = sun
 # Minutes after sunset when it comes on, and after sunrise when it goes off;
 # negative = before. Inside the polar circles: off through a polar day, on
 # through a polar night.
 after_sunset = 0
 after_sunrise = 0
+# With schedule = hours, local time; the same time for both = always on.
+on_at = 18:00
+off_at = 07:00
 # yes = also off after idle_seconds without typing or touching the mouse or
-# touchpad, and back on at the first touch.
-idle_off = no
-idle_seconds = 30
+# touchpad, and back on at the first touch. auto = yes, unless the keyboard
+# is known to turn itself off (Dell's firmware timeout).
+idle_off = auto
+idle_seconds = 12
 # yes = offer to turn this on when a keyboard light is found.
 offer = yes
 

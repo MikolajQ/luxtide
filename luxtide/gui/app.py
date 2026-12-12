@@ -22,6 +22,7 @@ from .. import (SETTINGS_APP_ID, autostart, config as config_module, locate,  # 
 from ..backends import keyboard as keyboard_backend  # noqa: E402
 from ..client import Client, DaemonError, DaemonUnavailable  # noqa: E402
 from ..config import METHODS, ConfigError, DisplaySettings  # noqa: E402
+from ..i18n import _  # noqa: E402
 from ..prefs import load_ui_prefs, remember  # noqa: E402
 from . import chart  # noqa: E402
 
@@ -41,10 +42,12 @@ CSS = """
 .warning-text { color: #c64600; }
 """
 
-CHART_HINT = ("Drag the round handles to change levels and the square ones to widen or "
-              "narrow the ramps.")
+CHART_HINT = _("Drag the round handles to change levels and the square ones to widen or "
+               "narrow the ramps.")
 
 MODES = ("time", "elevation")
+KEYBOARD_SCHEDULES = ("sun", "hours")
+IDLE_CHOICES = (None, True, False)      # automatically, yes, no
 
 
 def clock(timestamp):
@@ -75,7 +78,7 @@ def note_widget(note, max_chars=72):
     row.append(text)
     if note.command and shutil.which(note.command[0]):
         button = Gtk.Button(label=note.button, valign=Gtk.Align.CENTER)
-        button.connect("clicked", lambda *_: open_command(note.command))
+        button.connect("clicked", lambda *_args: open_command(note.command))
         row.append(button)
     return row
 
@@ -173,12 +176,13 @@ class SettingsWindow(Gtk.ApplicationWindow):
             shutil.copy2(path, backup)
             self._backed_up = True
             self.load_error = None
-            self.banner_text.set_text(f"The unreadable file was kept as {backup.name}.")
+            self.banner_text.set_text(
+                _("The unreadable file was kept as {name}.").format(name=backup.name))
         try:
             config_module.save(self.cfg, path)
-            self.path_label.set_text(f"Saved to {short_path(path)}")
+            self.path_label.set_text(_("Saved to {path}").format(path=short_path(path)))
         except OSError as error:
-            self.error_label.set_text(f"Could not save: {error}")
+            self.error_label.set_text(_("Could not save: {error}").format(error=error))
         return False
 
     def _watch_config(self):
@@ -225,7 +229,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._fill()
         self.model_dirty = True
         self.area.queue_draw()
-        self.path_label.set_text(f"Reloaded {short_path(path)}: changed outside this window")
+        self.path_label.set_text(_("Reloaded {path}: changed outside this window")
+                                 .format(path=short_path(path)))
         return False
 
     # --- layout ----------------------------------------------------------------
@@ -234,10 +239,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         header = Gtk.HeaderBar()
         self.set_titlebar(header)
         self.resume_button = Gtk.Button(icon_name="media-playback-start-symbolic",
-                                        tooltip_text="Back to the schedule")
-        self.resume_button.connect("clicked", lambda *_: self._call("resume"))
+                                        tooltip_text=_("Back to the schedule"))
+        self.resume_button.connect("clicked", lambda *_args: self._call("resume"))
         self.pause_button = Gtk.MenuButton(icon_name="media-playback-pause-symbolic",
-                                           tooltip_text="Pause automatic brightness")
+                                           tooltip_text=_("Pause automatic brightness"))
         self.pause_button.set_popover(self._build_pause_popover())
         header.pack_end(self.pause_button)
         header.pack_end(self.resume_button)
@@ -250,16 +255,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
         content.append(self._build_status())
         content.append(self._build_chart())
-        content.append(self._section("Levels", self._build_levels()))
-        content.append(self._section("Transition", self._build_transition()))
-        content.append(self._section("Weather", self._build_weather()))
-        content.append(self._section("Location", self._build_location()))
-        content.append(self._expander("Displays", self._build_displays()))
-        content.append(self._expander("DDC/CI monitors", self._build_ddc()))
-        content.append(self._expander("Laptop backlight", self._build_backlight()))
-        self.keyboard_expander = self._expander("Keyboard light", self._build_keyboard())
+        content.append(self._section(_("Levels"), self._build_levels()))
+        content.append(self._section(_("Transition"), self._build_transition()))
+        content.append(self._section(_("Weather"), self._build_weather()))
+        content.append(self._section(_("Location"), self._build_location()))
+        content.append(self._expander(_("Displays"), self._build_displays()))
+        content.append(self._expander(_("DDC/CI monitors"), self._build_ddc()))
+        content.append(self._expander(_("Laptop backlight"), self._build_backlight()))
+        self.keyboard_expander = self._expander(_("Keyboard light"), self._build_keyboard())
         content.append(self.keyboard_expander)
-        content.append(self._expander("General", self._build_general()))
+        content.append(self._expander(_("General"), self._build_general()))
         content.append(self._build_footer())
 
     def _section(self, title, child):
@@ -280,11 +285,32 @@ class SettingsWindow(Gtk.ApplicationWindow):
         return Gtk.Grid(column_spacing=14, row_spacing=10)
 
     def _row(self, grid, row, text, widget, hint=None):
-        grid.attach(label(text), 0, row, 1, 1)
+        """Returns the row's widgets, to show or hide them together."""
+        name = label(text)
+        grid.attach(name, 0, row, 1, 1)
         grid.attach(widget, 1, row, 1, 1)
+        widgets = [name, widget]
         if hint:
             # A bounded natural width leaves the spare room to the controls.
-            grid.attach(label(hint, ("dim", "small"), wrap=True, max_chars=34), 2, row, 1, 1)
+            note = label(hint, ("dim", "small"), wrap=True, max_chars=34)
+            grid.attach(note, 2, row, 1, 1)
+            widgets.append(note)
+        return widgets
+
+    def _time_entry(self, callback):
+        """A time of day as HH:MM; callback(minutes) once it is valid."""
+        entry = Gtk.Entry(width_chars=6, max_width_chars=6, halign=Gtk.Align.START,
+                          placeholder_text="18:00")
+
+        def changed(widget):
+            minutes = config_module.clock_minutes(widget.get_text())
+            if minutes is None:
+                widget.add_css_class("error")
+            else:
+                widget.remove_css_class("error")
+                callback(minutes)
+        entry.connect("changed", changed)
+        return entry
 
     def _switch(self, callback):
         switch = Gtk.Switch(halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
@@ -307,7 +333,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.banner.add_css_class("banner")
         self.banner_text = label("", wrap=True)
         self.banner_text.set_hexpand(True)
-        self.banner_button = Gtk.Button(label="Start", valign=Gtk.Align.CENTER)
+        self.banner_button = Gtk.Button(label=_("Start"), valign=Gtk.Align.CENTER)
         self.banner_button.connect("clicked", self._start_daemon)
         self.banner.append(self.banner_text)
         self.banner.append(self.banner_button)
@@ -315,10 +341,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
         self.location_banner = Gtk.Box(spacing=12, visible=False)
         self.location_banner.add_css_class("banner")
-        text = label("Where are you? With the reference city of your time zone the sun "
-                     "times are roughly right, but the weather cannot be used.", wrap=True)
+        text = label(_("Where are you? With the reference city of your time zone the sun "
+                       "times are roughly right, but the weather cannot be used."), wrap=True)
         text.set_hexpand(True)
-        button = Gtk.Button(label="Find my location…", valign=Gtk.Align.CENTER)
+        button = Gtk.Button(label=_("Find my location…"), valign=Gtk.Align.CENTER)
         button.connect("clicked", self._open_locate)
         self.location_banner.append(text)
         self.location_banner.append(button)
@@ -326,18 +352,18 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
         self.ambient_banner = Gtk.Box(spacing=12, visible=False)
         self.ambient_banner.add_css_class("banner")
-        text = label("GNOME's automatic brightness is off. Its light sensor would set the "
-                     "built-in panel too, and the two would fight. To let the sensor decide "
-                     "instead, turn off “Control the built-in panel” under Laptop backlight "
-                     "below, then turn automatic brightness back on in GNOME's power "
-                     "settings.", wrap=True)
+        text = label(_("GNOME's automatic brightness is off. Its light sensor would set the "
+                       "built-in panel too, and the two would fight. To let the sensor decide "
+                       "instead, turn off “Control the built-in panel” under Laptop backlight "
+                       "below, then turn automatic brightness back on in GNOME's power "
+                       "settings."), wrap=True)
         text.set_hexpand(True)
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                           valign=Gtk.Align.CENTER)
-        button = Gtk.Button(label="Power settings…")
+        button = Gtk.Button(label=_("Power settings…"))
         button.connect("clicked", self._open_power_settings)
         buttons.append(button)
-        button = Gtk.Button(label="Got it")
+        button = Gtk.Button(label=_("Got it"))
         button.connect("clicked", self._dismiss_ambient)
         buttons.append(button)
         self.ambient_banner.append(text)
@@ -357,10 +383,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.append(row)
         return box
 
-    def _open_power_settings(self, *_):
+    def _open_power_settings(self, *_args):
         open_command(keyboard_backend.GNOME_POWER)
 
-    def _dismiss_ambient(self, *_):
+    def _dismiss_ambient(self, *_args):
         remember("ambient_notice_seen", True)
         self.ambient_banner.set_visible(False)
 
@@ -370,18 +396,20 @@ class SettingsWindow(Gtk.ApplicationWindow):
             bool(self.daemon_up and s.get("gnome_ambient_off"))
             and not load_ui_prefs().get("ambient_notice_seen"))
         if self.load_error:
-            self.banner_text.set_text(f"The settings file could not be read: "
-                                      f"{self.load_error}\nThe defaults are shown; the "
-                                      f"first change replaces the file (a copy is kept).")
+            self.banner_text.set_text(
+                _("The settings file could not be read: {error}\nThe defaults are shown; "
+                  "the first change replaces the file (a copy is kept).")
+                .format(error=self.load_error))
             self.banner_button.set_visible(False)
             self.banner.set_visible(True)
         elif not self.daemon_up:
-            self.banner_text.set_text("The background service is not running, so nothing "
-                                      "adjusts the brightness right now.")
+            self.banner_text.set_text(_("The background service is not running, so "
+                                        "nothing adjusts the brightness right now."))
             self.banner_button.set_visible(True)
             self.banner.set_visible(True)
         elif s.get("config_error"):
-            self.banner_text.set_text(f"The service rejected the settings: {s['config_error']}")
+            self.banner_text.set_text(_("The service rejected the settings: {error}")
+                                      .format(error=s["config_error"]))
             self.banner_button.set_visible(False)
             self.banner.set_visible(True)
         else:
@@ -389,7 +417,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
         if not self.daemon_up or "level" not in s:
             self.level_label.set_text("—")
-            self.mode_label.set_text("Service not running" if not self.daemon_up else "")
+            self.mode_label.set_text(_("Service not running") if not self.daemon_up else "")
             self.detail_label.set_text("")
             self.resume_button.set_visible(False)
             self.pause_button.set_sensitive(self.daemon_up)
@@ -397,25 +425,32 @@ class SettingsWindow(Gtk.ApplicationWindow):
         mode, until = s["mode"], s.get("until", 0)
         keys = mode == "auto" and s.get("keys_level", -1) >= 0
         self.level_label.set_text(f"{s['keys_level'] if keys else s['level']} %")
-        texts = {"auto": "Following the sun",
-                 "override": f"Manual until {clock(until)}" if until else "Manual",
-                 "paused": f"Paused until {clock(until)}" if until else "Paused until resumed",
-                 "preview": "Trying a level"}
+        texts = {"auto": _("Following the sun"),
+                 "override": (_("Manual until {time}").format(time=clock(until)) if until
+                              else _("Manual")),
+                 "paused": (_("Paused until {time}").format(time=clock(until)) if until
+                            else _("Paused until resumed")),
+                 "preview": _("Trying a level")}
         if keys:
             until = s.get("keys_until", 0)
-            what = "Brightness keys" if s.get("keys_all") else "Built-in display, brightness keys"
-            texts["auto"] = f"{what} until {clock(until)}" if until else what
+            what = (_("Brightness keys") if s.get("keys_all")
+                    else _("Built-in display, brightness keys"))
+            texts["auto"] = (_("{what} until {time}").format(what=what, time=clock(until))
+                             if until else what)
         self.mode_label.set_text(texts.get(mode, mode))
         details = []
         if mode == "auto" and s.get("next_change") and not keys:
-            details.append(f"Next {s['next_level']} % at {clock(s['next_change'])}")
+            details.append(_("Next {level} % at {time}").format(
+                level=s["next_level"], time=clock(s["next_change"])))
         elif mode != "auto" or keys:
-            details.append(f"Schedule says {s.get('scheduled')} %")
+            details.append(_("Schedule says {level} %").format(level=s.get("scheduled")))
         if s.get("sunrise"):
-            details.append(f"sunrise {clock(s['sunrise'])}, sunset {clock(s['sunset'])}")
+            details.append(_("sunrise {sunrise}, sunset {sunset}").format(
+                sunrise=clock(s["sunrise"]), sunset=clock(s["sunset"])))
         if s.get("weather_enabled") and s.get("cloud", -1) >= 0:
             change = round((s.get("factor", 1) - 1) * 100)
-            details.append(f"cloud {s['cloud']:.0f} %" + (f" ({change:+d} %)" if change else ""))
+            details.append(_("cloud {cloud} %").format(cloud=f"{s['cloud']:.0f}")
+                           + (f" ({change:+d} %)" if change else ""))
         self.detail_label.set_text(" · ".join(details))
         self.resume_button.set_visible(mode in ("override", "paused") or keys)
         self.pause_button.set_sensitive(True)
@@ -426,7 +461,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         popover = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8,
                       margin_bottom=8, margin_start=8, margin_end=8)
-        box.append(label("Pause automatic brightness", ("section-title",)))
+        box.append(label(_("Pause automatic brightness"), ("section-title",)))
         self.preset_box = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
                                       max_children_per_line=4, column_spacing=6,
                                       row_spacing=6)
@@ -434,21 +469,21 @@ class SettingsWindow(Gtk.ApplicationWindow):
         custom = Gtk.Box(spacing=6)
         self.pause_minutes = Gtk.SpinButton.new_with_range(1, 1440, 5)
         self.pause_minutes.set_value(load_ui_prefs().get("last_pause_minutes", 45))
-        custom.append(label("For"))
+        custom.append(label(_("For")))
         custom.append(self.pause_minutes)
-        custom.append(label("minutes"))
-        go = Gtk.Button(label="Pause")
+        custom.append(label(_("minutes")))
+        go = Gtk.Button(label=_("Pause"))
         go.add_css_class("suggested-action")
         go.connect("clicked", self._pause_custom)
         custom.append(go)
         box.append(custom)
-        for text, until in (("Until the next phase", policy.NEXT_PHASE),
-                            ("Until resumed", policy.FOREVER)):
+        for text, until in ((_("Until the next phase"), policy.NEXT_PHASE),
+                            (_("Until resumed"), policy.FOREVER)):
             button = Gtk.Button(label=text)
             button.connect("clicked", lambda _b, u=until: self._pause(u))
             box.append(button)
         popover.set_child(box)
-        popover.connect("show", lambda *_: self._fill_presets())
+        popover.connect("show", lambda *_args: self._fill_presets())
         self.pause_popover = popover
         return popover
 
@@ -460,7 +495,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             button.connect("clicked", lambda _b, m=minutes: self._pause(int(time.time() + m * 60)))
             self.preset_box.append(button)
 
-    def _pause_custom(self, *_):
+    def _pause_custom(self, *_args):
         minutes = int(self.pause_minutes.get_value())
         remember("last_pause_minutes", minutes)
         self._pause(int(time.time() + minutes * 60))
@@ -488,33 +523,36 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.append(frame)
 
         bar = Gtk.Box(spacing=6)
-        previous = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text="Previous day")
-        previous.connect("clicked", lambda *_: self._shift_date(-1))
-        following = Gtk.Button(icon_name="go-next-symbolic", tooltip_text="Next day")
-        following.connect("clicked", lambda *_: self._shift_date(1))
+        previous = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Previous day"))
+        previous.connect("clicked", lambda *_args: self._shift_date(-1))
+        following = Gtk.Button(icon_name="go-next-symbolic", tooltip_text=_("Next day"))
+        following.connect("clicked", lambda *_args: self._shift_date(1))
         self.date_label = label("", xalign=0.5)
         self.date_label.set_size_request(130, -1)
-        today = Gtk.Button(label="Today")
-        today.connect("clicked", lambda *_: self._set_date(dt.date.today()))
-        winter = Gtk.Button(label="Dec 21")
-        winter.connect("clicked", lambda *_: self._set_date(dt.date(dt.date.today().year, 12, 21)))
-        summer = Gtk.Button(label="Jun 21")
-        summer.connect("clicked", lambda *_: self._set_date(dt.date(dt.date.today().year, 6, 21)))
+        today = Gtk.Button(label=_("Today"))
+        today.connect("clicked", lambda *_args: self._set_date(dt.date.today()))
+        # Translators: the winter solstice, as a short date.
+        winter = Gtk.Button(label=_("Dec 21"))
+        winter.connect("clicked", lambda *_args: self._set_date(dt.date(dt.date.today().year, 12, 21)))
+        # Translators: the summer solstice, as a short date.
+        summer = Gtk.Button(label=_("Jun 21"))
+        summer.connect("clicked", lambda *_args: self._set_date(dt.date(dt.date.today().year, 6, 21)))
         for widget in (previous, self.date_label, following, today, winter, summer):
             bar.append(widget)
         spacer = Gtk.Box(hexpand=True)
         bar.append(spacer)
         d = config_module.Config()
         reset = Gtk.Button(
-            label="Reset curve",
-            tooltip_text=f"Back to the default curve: {d.day} / {d.twilight} / {d.night} %, "
-                         f"ramps of ±{d.margin_minutes} min, geometric shape. Location, "
-                         f"weather and displays stay as they are.")
+            label=_("Reset curve"),
+            tooltip_text=_("Back to the default curve: {day} / {twilight} / {night} %, "
+                           "ramps of ±{minutes} min, geometric shape. Location, "
+                           "weather and displays stay as they are.").format(
+                day=d.day, twilight=d.twilight, night=d.night, minutes=d.margin_minutes))
         reset.connect("clicked", self._reset_curve)
         bar.append(reset)
-        perceived = Gtk.CheckButton(label="Perceived scale", active=True,
-                                    tooltip_text="Vertical axis in CIE lightness, "
-                                                 "closer to what the eye sees")
+        perceived = Gtk.CheckButton(label=_("Perceived scale"), active=True,
+                                    tooltip_text=_("Vertical axis in CIE lightness, "
+                                                   "closer to what the eye sees"))
         perceived.connect("toggled", self._toggle_perceived)
         bar.append(perceived)
         box.append(bar)
@@ -522,16 +560,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.append(self.chart_hint)
         return box
 
-    def _reset_curve(self, *_):
+    def _reset_curve(self, *_args):
         if not config_module.reset_curve(self.cfg):
-            self._flash_hint("The curve already has the default values.")
+            self._flash_hint(_("The curve already has the default values."))
             return
         self._fill()
         self.changed()
         if self._trying:
             self._schedule_preview()
-        self._flash_hint("Curve back to the defaults. “Undo my changes” at the bottom "
-                         "restores the curve you had when this window opened.")
+        self._flash_hint(_("Curve back to the defaults. “Undo my changes” at the bottom "
+                           "restores the curve you had when this window opened."))
 
     def _flash_hint(self, text, seconds=10):
         """Show a note under the chart for a while, then the usual hint again."""
@@ -582,7 +620,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         if model is None:
             cr.set_source_rgba(*fg)
             cr.move_to(20, height / 2)
-            cr.show_text(getattr(self, "chart_error", "No location"))
+            cr.show_text(getattr(self, "chart_error", _("No location")))
             return
         model.hover = self._hover
         model.active = self._drag[0].name if self._drag else None
@@ -615,7 +653,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             distance = (timestamp - rise) if handle.timestamp < noon else (set_ - timestamp)
             self.margin_spin.set_value(max(5, min(240, round(distance / 60))))
 
-    def _drag_end(self, *_):
+    def _drag_end(self, *_args):
         self._drag = None
         self.area.queue_draw()
 
@@ -632,7 +670,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             "grabbing" if self._drag else ("grab" if over else "default"))
         self.area.queue_draw()
 
-    def _leave(self, *_):
+    def _leave(self, *_args):
         self._hover = None
         self.area.queue_draw()
 
@@ -642,16 +680,17 @@ class SettingsWindow(Gtk.ApplicationWindow):
         grid = self._grid()
         self.level_adjustments = {}
         self.try_buttons = {}
-        names = (("day", "Day"), ("twilight", "At sunrise and sunset"), ("night", "Night"))
+        names = (("day", _("Day")), ("twilight", _("At sunrise and sunset")),
+                 ("night", _("Night")))
         for row, (name, text) in enumerate(names):
             adjustment = Gtk.Adjustment(value=50, lower=1, upper=100, step_increment=1,
                                         page_increment=10)
             scale = Gtk.Scale(adjustment=adjustment, hexpand=True, draw_value=False)
             scale.set_size_request(260, -1)
             spin = Gtk.SpinButton(adjustment=adjustment, numeric=True)
-            try_button = Gtk.ToggleButton(label="Try",
-                                          tooltip_text="Show this level on the displays "
-                                                       "for a moment")
+            try_button = Gtk.ToggleButton(label=_("Try"),
+                                          tooltip_text=_("Show this level on the displays "
+                                                         "for a moment"))
             try_button.connect("toggled", self._try_toggled, name)
             adjustment.connect("value-changed", self._level_changed, name)
             grid.attach(label(text), 0, row, 1, 1)
@@ -660,16 +699,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
             grid.attach(try_button, 3, row, 1, 1)
             self.level_adjustments[name] = adjustment
             self.try_buttons[name] = try_button
-        grid.attach(label("Percent of the display's range. 1 % is the floor: zero can switch "
-                          "some backlights off entirely.", ("dim", "small"), wrap=True),
+        grid.attach(label(_("Percent of the display's range. 1 % is the floor: zero can "
+                            "switch some backlights off entirely."), ("dim", "small"), wrap=True),
                     0, 3, 4, 1)
         self.step_spin = self._spin(1, 50, 1, 0, lambda v: self._set("step", int(v)))
-        grid.attach(label("Step"), 0, 4, 1, 1)
+        grid.attach(label(_("Step")), 0, 4, 1, 1)
         step_box = Gtk.Box(spacing=10)
         step_box.append(self.step_spin)
-        step_box.append(label("% of the current level, at least 1 point: Brighter and Dimmer, "
-                              "the scroll wheel over the tray icon and, on GNOME and Plasma, "
-                              "the brightness keys", ("dim", "small"), wrap=True,
+        step_box.append(label(_("% of the current level, at least 1 point: Brighter and "
+                                "Dimmer, the scroll wheel over the tray icon and, on GNOME and "
+                                "Plasma, the brightness keys"), ("dim", "small"), wrap=True,
                               max_chars=60))
         grid.attach(step_box, 1, 4, 3, 1)
         return grid
@@ -740,48 +779,48 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_transition(self):
         grid = self._grid()
         self.mode_dropdown = Gtk.DropDown.new_from_strings(
-            ["Around sunrise and sunset", "By the height of the sun"])
+            [_("Around sunrise and sunset"), _("By the height of the sun")])
         self.mode_dropdown.connect("notify::selected", self._mode_changed)
-        self._row(grid, 0, "Ramps", self.mode_dropdown)
+        self._row(grid, 0, _("Ramps"), self.mode_dropdown)
 
-        self.smooth_check = Gtk.CheckButton(label="Smooth (otherwise jump between levels)")
+        self.smooth_check = Gtk.CheckButton(label=_("Smooth (otherwise jump between levels)"))
         self.smooth_check.connect("toggled", lambda b: self._set("smooth", b.get_active()))
         grid.attach(self.smooth_check, 1, 1, 2, 1)
 
         self.margin_spin = self._spin(5, 240, 5, 0,
                                       lambda v: self._set("margin_minutes", int(v)))
-        self.margin_label = label("Ramp length")
+        self.margin_label = label(_("Ramp length"))
         grid.attach(self.margin_label, 0, 2, 1, 1)
         grid.attach(self.margin_spin, 1, 2, 1, 1)
-        self.margin_hint = label("minutes before and after sunrise and sunset",
+        self.margin_hint = label(_("minutes before and after sunrise and sunset"),
                                  ("dim", "small"))
         grid.attach(self.margin_hint, 2, 2, 1, 1)
 
         self.elevation_box = Gtk.Box(spacing=8)
         self.elevation_spins = {}
-        for name, text in (("night_elevation", "night below"),
-                           ("twilight_elevation", "twilight at"),
-                           ("day_elevation", "day above")):
+        for name, text in (("night_elevation", _("night below")),
+                           ("twilight_elevation", _("twilight at")),
+                           ("day_elevation", _("day above"))):
             spin = self._spin(-18, 30, 0.5, 1, lambda v, n=name: self._set(n, float(v)))
             self.elevation_spins[name] = spin
             self.elevation_box.append(label(text))
             self.elevation_box.append(spin)
             self.elevation_box.append(label("°"))
-        self.elevation_label = label("Sun height")
+        self.elevation_label = label(_("Sun height"))
         grid.attach(self.elevation_label, 0, 3, 1, 1)
         grid.attach(self.elevation_box, 1, 3, 2, 1)
 
         self.shape_adjustment = Gtk.Adjustment(value=100, lower=0, upper=100,
                                                step_increment=1, page_increment=10)
         shape = Gtk.Scale(adjustment=self.shape_adjustment, hexpand=True, draw_value=False)
-        shape.add_mark(0, Gtk.PositionType.BOTTOM, "linear")
+        shape.add_mark(0, Gtk.PositionType.BOTTOM, _("linear"))
         shape.add_mark(67, Gtk.PositionType.BOTTOM, "≈ CIE L*")
-        shape.add_mark(100, Gtk.PositionType.BOTTOM, "geometric")
+        shape.add_mark(100, Gtk.PositionType.BOTTOM, _("geometric"))
         self.shape_adjustment.connect(
             "value-changed", lambda a: self._set("curve_shape", round(a.get_value() / 100, 2)))
-        self._row(grid, 4, "Ramp shape", shape)
-        grid.attach(label("Geometric looks even to the eye on displays whose units are "
-                          "linear in light; linear lingers bright and then drops.",
+        self._row(grid, 4, _("Ramp shape"), shape)
+        grid.attach(label(_("Geometric looks even to the eye on displays whose units are "
+                            "linear in light; linear lingers bright and then drops."),
                           ("dim", "small"), wrap=True), 1, 5, 2, 1)
         return grid
 
@@ -811,7 +850,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_weather(self):
         grid = self._grid()
         self.weather_switch = self._switch(lambda v: self._set("weather_enabled", v))
-        self._row(grid, 0, "Dim on cloudy days", self.weather_switch)
+        self._row(grid, 0, _("Dim on cloudy days"), self.weather_switch)
 
         self.strength_adjustment = Gtk.Adjustment(value=config_module.Config.weather_strength, lower=0, upper=90,
                                                   step_increment=1, page_increment=5)
@@ -821,32 +860,33 @@ class SettingsWindow(Gtk.ApplicationWindow):
         strength.add_mark(config_module.Config.weather_strength, Gtk.PositionType.BOTTOM, None)
         self.strength_adjustment.connect(
             "value-changed", lambda a: self._set("weather_strength", int(a.get_value())))
-        self._row(grid, 1, "At full cloud cover", strength)
-        strength_hint = label("Thinner cloud dims proportionally less. The effect fades "
-                              "out towards night and never goes below the night level.",
+        self._row(grid, 1, _("At full cloud cover"), strength)
+        strength_hint = label(_("Thinner cloud dims proportionally less. The effect fades "
+                                "out towards night and never goes below the night level."),
                               ("dim", "small"), wrap=True)
         grid.attach(strength_hint, 1, 2, 2, 1)
 
         self.refresh_spin = self._spin(15, 1440, 15, 0,
                                        lambda v: self._set("weather_refresh_minutes", int(v)))
-        self._row(grid, 3, "Refresh every", self.refresh_spin,
-                  "minutes (the local model updates every 3 hours; hourly catches each "
-                  "run promptly)")
+        self._row(grid, 3, _("Refresh every"), self.refresh_spin,
+                  _("minutes (the local model updates every 3 hours; hourly catches each "
+                    "run promptly)"))
 
         status_row = Gtk.Box(spacing=10)
         self.weather_label = label("", ("dim",), wrap=True)
         self.weather_label.set_hexpand(True)
-        refresh = Gtk.Button(label="Refresh now")
-        refresh.connect("clicked", lambda *_: self._call("refresh_weather"))
+        refresh = Gtk.Button(label=_("Refresh now"))
+        refresh.connect("clicked", lambda *_args: self._call("refresh_weather"))
         status_row.append(self.weather_label)
         status_row.append(refresh)
         grid.attach(status_row, 0, 4, 3, 1)
-        grid.attach(label("Forecast from open-meteo.com. It receives your location rounded "
-                          "to about 1 km, and nothing else.", ("dim", "small"), wrap=True),
+        grid.attach(label(_("Forecast from open-meteo.com. It receives your location "
+                            "rounded to about 1 km, and nothing else."), ("dim", "small"),
+                          wrap=True),
                     0, 5, 3, 1)
         self.weather_blocked_label = label(
-            "Off until your location is set (Location, below): cloud cover in the "
-            "reference city of your time zone says little about your sky.",
+            _("Off until your location is set (Location, below): cloud cover in the "
+              "reference city of your time zone says little about your sky."),
             ("warning-text",), wrap=True)
         grid.attach(self.weather_blocked_label, 0, 6, 3, 1)
         self.weather_widgets = [strength, self.refresh_spin, refresh, strength_hint]
@@ -857,19 +897,21 @@ class SettingsWindow(Gtk.ApplicationWindow):
         blocked = self.cfg.weather_enabled and self.cfg.latitude is None
         self.weather_blocked_label.set_visible(blocked)
         if not self.cfg.weather_enabled:
-            text = "Off."
+            text = _("Off.")
         elif blocked:
-            text = "Waiting for your location."
+            text = _("Waiting for your location.")
         elif not self.daemon_up:
-            text = "The service fetches the forecast once it runs."
+            text = _("The service fetches the forecast once it runs.")
         elif s.get("cloud", -1) >= 0:
             change = round((s.get("factor", 1) - 1) * 100)
-            text = (f"Cloud cover now {s['cloud']:.0f} %, brightness {change:+d} %. "
-                    f"Updated {clock(s.get('weather_updated'))} ({weather.PROVIDER}).")
+            text = _("Cloud cover now {cloud} %, brightness {change} %. "
+                     "Updated {time} ({provider}).").format(
+                cloud=f"{s['cloud']:.0f}", change=f"{change:+d}",
+                time=clock(s.get("weather_updated")), provider=weather.PROVIDER)
         elif s.get("weather_error"):
-            text = f"No forecast: {s['weather_error']}"
+            text = _("No forecast: {error}").format(error=s["weather_error"])
         else:
-            text = "No forecast yet."
+            text = _("No forecast yet.")
         self.weather_label.set_text(text)
 
     def _load_forecast_cache(self):
@@ -879,7 +921,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     def _load_forecast(self):
         try:
-            _, points = self.client.forecast()
+            __, points = self.client.forecast()
             self.forecast_points = list(points)
         except (DaemonUnavailable, DaemonError):
             self._load_forecast_cache()
@@ -891,7 +933,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_location(self):
         grid = self._grid()
         find_row = Gtk.Box(spacing=12)
-        find = Gtk.Button(label="Find my location…")
+        find = Gtk.Button(label=_("Find my location…"))
         find.add_css_class("suggested-action")
         find.connect("clicked", self._open_locate)
         self.location_source_label = label("", ("dim",), wrap=True)
@@ -902,27 +944,27 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.location_warning = label("", ("warning-text",), wrap=True)
         grid.attach(self.location_warning, 0, 1, 3, 1)
 
-        self.use_zone_check = Gtk.CheckButton(label="Use the reference city of my time zone")
+        self.use_zone_check = Gtk.CheckButton(label=_("Use the reference city of my time zone"))
         self.use_zone_check.connect("toggled", self._zone_toggled)
         grid.attach(self.use_zone_check, 0, 2, 3, 1)
         self.latitude_spin = self._spin(-90, 90, 0.01, 4,
                                         lambda v: self._set_location("latitude", v))
         self.longitude_spin = self._spin(-180, 180, 0.01, 4,
                                          lambda v: self._set_location("longitude", v))
-        self._row(grid, 3, "Latitude", self.latitude_spin, "degrees, north positive")
-        self._row(grid, 4, "Longitude", self.longitude_spin, "degrees, east positive")
+        self._row(grid, 3, _("Latitude"), self.latitude_spin, _("degrees, north positive"))
+        self._row(grid, 4, _("Longitude"), self.longitude_spin, _("degrees, east positive"))
         self.timezone_entry = Gtk.Entry(hexpand=False, width_chars=24)
         self.timezone_entry.connect("changed", self._timezone_changed)
-        self._row(grid, 5, "Time zone", self.timezone_entry, "empty = follow the system")
+        self._row(grid, 5, _("Time zone"), self.timezone_entry, _("empty = follow the system"))
         self.follow_location_switch = self._switch(self._follow_changed)
-        self._row(grid, 6, "Keep it up to date", self.follow_location_switch,
-                  "for laptops: asks the location service at start-up and when the "
-                  "network changes, and takes only fixes within 3 km")
+        self._row(grid, 6, _("Keep it up to date"), self.follow_location_switch,
+                  _("for laptops: asks the location service at start-up and when the "
+                    "network changes, and takes only fixes within 3 km"))
         self.location_note = label("", ("dim", "small"), wrap=True)
         grid.attach(self.location_note, 0, 7, 3, 1)
         return grid
 
-    def _open_locate(self, *_):
+    def _open_locate(self, *_args):
         from .locate_window import LocateWindow
         if self._locate_window is not None:
             self._locate_window.present()
@@ -932,7 +974,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         except ConfigError:
             lat, lon, source = 52.0, 19.0, "timezone"
         window = LocateWindow(self, (lat, lon, source == "config"), self._location_chosen)
-        window.connect("close-request", lambda *_: setattr(self, "_locate_window", None))
+        window.connect("close-request", lambda *_args: setattr(self, "_locate_window", None))
         self._locate_window = window
         window.present()
 
@@ -999,12 +1041,14 @@ class SettingsWindow(Gtk.ApplicationWindow):
             city = zone.split("/")[-1].replace("_", " ")
             if coords:
                 self.location_warning.set_text(
-                    f"Using {city}, the reference city of {zone}. Sunrise and sunset may "
-                    f"be off by up to half an hour, and the weather correction stays off: "
-                    f"cloud cover there says little about your sky.")
+                    _("Using {city}, the reference city of {zone}. Sunrise and sunset may "
+                      "be off by up to half an hour, and the weather correction stays off: "
+                      "cloud cover there says little about your sky.").format(
+                        city=city, zone=zone))
             else:
-                self.location_warning.set_text(f"{zone} has no reference city: find your "
-                                               f"location or enter coordinates.")
+                self.location_warning.set_text(
+                    _("{zone} has no reference city: find your location or enter "
+                      "coordinates.").format(zone=zone))
             self.location_warning.set_visible(True)
         else:
             source = locate.describe_source(c.location_method, c.location_place,
@@ -1013,14 +1057,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
             rough = c.location_method == "geoclue" and c.location_accuracy and \
                 not locate.good_for_weather(c.location_accuracy)
             self.location_warning.set_text(
-                "This position is only a rough estimate: search for your town or click on "
-                "the map for a better one." if rough else "")
+                _("This position is only a rough estimate: search for your town or click "
+                  "on the map for a better one.") if rough else "")
             self.location_warning.set_visible(bool(rough))
         error = self.status.get("location_error") if c.location_follow else ""
-        note = ("Coordinates stay on this computer, except for the rounded weather request"
-                + (" and the location service's Wi-Fi lookup." if c.location_follow else "."))
+        note = (_("Coordinates stay on this computer, except for the rounded weather "
+                  "request and the location service's Wi-Fi lookup.") if c.location_follow
+                else _("Coordinates stay on this computer, except for the rounded weather "
+                       "request."))
         if error:
-            note = f"Last automatic update failed: {error}\n" + note
+            note = _("Last automatic update failed: {error}").format(error=error) + "\n" + note
         self.location_note.set_text(note)
         if hasattr(self, "weather_blocked_label"):
             self._update_weather_label()
@@ -1029,7 +1075,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     def _build_displays(self):
         self.displays_grid = self._grid()
-        self.displays_grid.attach(label("Start the service to list displays.", ("dim",)),
+        self.displays_grid.attach(label(_("Start the service to list displays."), ("dim",)),
                                   0, 0, 1, 1)
         return self.displays_grid
 
@@ -1043,17 +1089,19 @@ class SettingsWindow(Gtk.ApplicationWindow):
         while child := grid.get_first_child():
             grid.remove(child)
         if not outputs:
-            grid.attach(label("No controllable display found." if self.daemon_up
-                              else "Start the service to list displays.", ("dim",)), 0, 0, 1, 1)
+            grid.attach(label(_("No controllable display found.") if self.daemon_up
+                              else _("Start the service to list displays."), ("dim",)),
+                        0, 0, 1, 1)
             return
-        grid.attach(label("Enabled", ("dim", "small")), 1, 0, 1, 1)
-        grid.attach(label("Offset", ("dim", "small")), 2, 0, 1, 1)
+        grid.attach(label(_("Enabled"), ("dim", "small")), 1, 0, 1, 1)
+        grid.attach(label(_("Offset"), ("dim", "small")), 2, 0, 1, 1)
         for row, output in enumerate(outputs, start=1):
             key = output["key"]
             settings = self.cfg.display(key)
             name = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
             name.append(label(output["label"]))
-            name.append(label(f"{output['method']} · settings name {key}", ("dim", "small")))
+            name.append(label(_("{method} · settings name {key}").format(
+                method=output["method"], key=key), ("dim", "small")))
             if output.get("note"):
                 name.append(label(output["note"], ("small",), wrap=True, max_chars=50))
             switch = Gtk.Switch(active=settings.enabled, valign=Gtk.Align.CENTER)
@@ -1061,7 +1109,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
                            lambda w, _p, k=key: self._set_display(k, enabled=w.get_active()))
             offset = Gtk.SpinButton.new_with_range(-50, 50, 1)
             offset.set_value(settings.offset)
-            offset.set_tooltip_text("Points added to the common level, to match displays")
+            offset.set_tooltip_text(_("Points added to the common level, to match displays"))
             offset.connect("value-changed",
                            lambda w, k=key: self._set_display(k, offset=int(w.get_value())))
             grid.attach(name, 0, row, 1, 1)
@@ -1091,17 +1139,17 @@ class SettingsWindow(Gtk.ApplicationWindow):
             self.changed()
 
         self.ddc_widgets["enabled"] = self._switch(lambda v: ddc_set("enabled", v))
-        self._row(grid, 0, "Control monitors over DDC/CI", self.ddc_widgets["enabled"])
-        rows = (("repeats", "Repeat each write", 1, 10, 1, 0,
-                 "times; against monitors that silently drop frames"),
-                ("retries", "Retries on error", 1, 20, 1, 0, "per write"),
-                ("sleep_multiplier", "Bus delay multiplier", 0.1, 10, 0.1, 1,
+        self._row(grid, 0, _("Control monitors over DDC/CI"), self.ddc_widgets["enabled"])
+        rows = (("repeats", _("Repeat each write"), 1, 10, 1, 0,
+                 _("times; against monitors that silently drop frames")),
+                ("retries", _("Retries on error"), 1, 20, 1, 0, _("per write")),
+                ("sleep_multiplier", _("Bus delay multiplier"), 0.1, 10, 0.1, 1,
                  "ddcutil --sleep-multiplier"),
-                ("settle", "Pause between repeats", 0, 5, 0.1, 1, "seconds"),
-                ("refresh_minutes", "Re-write while dimmed every", 0, 1440, 1, 0,
-                 "minutes, 0 = never"),
-                ("restore_level", "Monitor falls back to", 1, 100, 1, 0,
-                 "% by itself (no periodic re-writes at this level)"))
+                ("settle", _("Pause between repeats"), 0, 5, 0.1, 1, _("seconds")),
+                ("refresh_minutes", _("Re-write while dimmed every"), 0, 1440, 1, 0,
+                 _("minutes, 0 = never")),
+                ("restore_level", _("Monitor falls back to"), 1, 100, 1, 0,
+                 _("% by itself (no periodic re-writes at this level)")))
         for row, (name, text, low, high, step, digits, hint) in enumerate(rows, start=1):
             convert = int if digits == 0 else float
             spin = self._spin(low, high, step, digits,
@@ -1109,16 +1157,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
             self.ddc_widgets[name] = spin
             self._row(grid, row, text, spin, hint)
         self.ddc_widgets["wake_burst"] = self._switch(lambda v: ddc_set("wake_burst", v))
-        self._row(grid, 7, "Re-assert after wake-up", self.ddc_widgets["wake_burst"],
-                  "for monitors that restore their own brightness seconds after waking")
+        self._row(grid, 7, _("Re-assert after wake-up"), self.ddc_widgets["wake_burst"],
+                  _("for monitors that restore their own brightness seconds after waking"))
         self.ddc_widgets["skip_ddc_checks"] = self._switch(
             lambda v: ddc_set("skip_ddc_checks", v))
-        self._row(grid, 8, "Skip ddcutil's checks", self.ddc_widgets["skip_ddc_checks"],
-                  "faster writes, quieter journal")
+        self._row(grid, 8, _("Skip ddcutil's checks"), self.ddc_widgets["skip_ddc_checks"],
+                  _("faster writes, quieter journal"))
         mccs = Gtk.Entry(width_chars=6)
         mccs.connect("changed", lambda e: ddc_set("mccs", e.get_text().strip()))
         self.ddc_widgets["mccs"] = mccs
-        self._row(grid, 9, "MCCS version", mccs, "e.g. 2.0, empty = detect")
+        self._row(grid, 9, _("MCCS version"), mccs, _("e.g. 2.0, empty = detect"))
         return grid
 
     # --- backlight ---------------------------------------------------------------
@@ -1126,17 +1174,17 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_backlight(self):
         grid = self._grid()
         self.backlight_switch = self._switch(lambda v: self._set("backlight_enabled", v))
-        self._row(grid, 0, "Control the built-in panel", self.backlight_switch)
+        self._row(grid, 0, _("Control the built-in panel"), self.backlight_switch)
         self.method_dropdown = Gtk.DropDown.new_from_strings(
-            ["Automatic", "GNOME Shell", "GNOME (Mutter)", "KDE Plasma", "logind", "sysfs"])
+            [_("Automatic"), "GNOME Shell", "GNOME (Mutter)", "KDE Plasma", "logind", "sysfs"])
         self.method_dropdown.connect(
             "notify::selected",
             lambda d, _p: self._set("backlight_method", METHODS[d.get_selected()]))
-        self._row(grid, 1, "Through", self.method_dropdown,
-                  "the desktop's own interface keeps its brightness slider in sync")
+        self._row(grid, 1, _("Through"), self.method_dropdown,
+                  _("the desktop's own interface keeps its brightness slider in sync"))
         self.follow_switch = self._switch(lambda v: self._set("backlight_follow_manual", v))
-        self._row(grid, 2, "Respect brightness keys", self.follow_switch,
-                  "a change made with the keys holds until the next phase")
+        self._row(grid, 2, _("Respect brightness keys"), self.follow_switch,
+                  _("a change made with the keys holds until the next phase"))
         return grid
 
     # --- keyboard light ------------------------------------------------------------
@@ -1144,28 +1192,44 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_keyboard(self):
         grid = self._grid()
         self.kbd_switch = self._switch(self._keyboard_toggled)
-        self._row(grid, 0, "Off by day, on at night", self.kbd_switch,
-                  "at the level last set with the keys; a key press holds until the "
-                  "next sunrise or sunset")
+        self._row(grid, 0, _("Off by day, on at night"), self.kbd_switch,
+                  _("at the level last set with the keys; a key press holds until the "
+                    "light is next due to change"))
+        self.kbd_when = Gtk.DropDown.new_from_strings(
+            [_("From sunset to sunrise"), _("At set hours")])
+        self.kbd_when.set_halign(Gtk.Align.START)
+        self.kbd_when.connect("notify::selected", lambda d, _p: self._set(
+            "keyboard_schedule", KEYBOARD_SCHEDULES[d.get_selected()]))
+        # Translators: when the keyboard light is on; followed by a choice.
+        self._row(grid, 1, _("On"), self.kbd_when)
         self.kbd_sunset = self._spin(-180, 180, 5, 0,
                                      lambda v: self._set("keyboard_after_sunset", int(v)))
-        self._row(grid, 1, "Comes on", self.kbd_sunset, "minutes after sunset (negative: before)")
+        self.kbd_sun_rows = self._row(grid, 2, _("Comes on"), self.kbd_sunset,
+                                      _("minutes after sunset (negative: before)"))
         self.kbd_sunrise = self._spin(-180, 180, 5, 0,
                                       lambda v: self._set("keyboard_after_sunrise", int(v)))
-        self._row(grid, 2, "Goes off", self.kbd_sunrise, "minutes after sunrise")
-        self.kbd_idle_switch = self._switch(lambda v: self._set("keyboard_idle_off", v))
-        self.kbd_idle_spin = self._spin(5, 3600, 5, 0,
+        self.kbd_sun_rows += self._row(grid, 3, _("Goes off"), self.kbd_sunrise,
+                                       _("minutes after sunrise"))
+        self.kbd_on_at = self._time_entry(lambda m: self._set("keyboard_on_at", m))
+        self.kbd_hour_rows = self._row(grid, 4, _("Comes on at"), self.kbd_on_at,
+                                       _("the same time for both: always on"))
+        self.kbd_off_at = self._time_entry(lambda m: self._set("keyboard_off_at", m))
+        self.kbd_hour_rows += self._row(grid, 5, _("Goes off at"), self.kbd_off_at)
+        self.kbd_idle = Gtk.DropDown.new_from_strings([_("Automatically"), _("Yes"), _("No")])
+        self.kbd_idle.connect("notify::selected", lambda d, _p: self._set(
+            "keyboard_idle_off", IDLE_CHOICES[d.get_selected()]))
+        self.kbd_idle_spin = self._spin(5, 3600, 1, 0,
                                         lambda v: self._set("keyboard_idle_seconds", int(v)))
         idle_box = Gtk.Box(spacing=10)
-        idle_box.append(self.kbd_idle_switch)
+        idle_box.append(self.kbd_idle)
         idle_box.append(self.kbd_idle_spin)
-        idle_box.append(label("seconds"))
-        self._row(grid, 3, "Off when idle", idle_box,
-                  "without typing or touching the mouse; back on at the first touch")
+        idle_box.append(label(_("seconds")))
+        self._row(grid, 6, _("Off when idle"), idle_box,
+                  _("without typing or touching the mouse; back on at the first touch"))
         self.kbd_status = label("", ("dim",), wrap=True)
-        grid.attach(self.kbd_status, 0, 4, 3, 1)
+        grid.attach(self.kbd_status, 0, 7, 3, 1)
         self.kbd_notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        grid.attach(self.kbd_notes, 0, 5, 3, 1)
+        grid.attach(self.kbd_notes, 0, 8, 3, 1)
         return grid
 
     def _keyboard_toggled(self, value):
@@ -1180,40 +1244,58 @@ class SettingsWindow(Gtk.ApplicationWindow):
         c = self.cfg
         present = s.get("kbd_present")
         known = "kbd_present" in s
+        usable = c.keyboard_enabled and (present or not known)
+        firmware_off = s.get("kbd_firmware_off", 0)
+        idle_off = (not firmware_off) if c.keyboard_idle_off is None else c.keyboard_idle_off
         self.kbd_switch.set_sensitive(present or not known)
-        for widget in (self.kbd_sunset, self.kbd_sunrise, self.kbd_idle_switch):
-            widget.set_sensitive(c.keyboard_enabled and (present or not known))
-        self.kbd_idle_spin.set_sensitive(c.keyboard_enabled and c.keyboard_idle_off
-                                         and (present or not known))
+        for widget in (self.kbd_when, self.kbd_sunset, self.kbd_sunrise, self.kbd_on_at,
+                       self.kbd_off_at, self.kbd_idle):
+            widget.set_sensitive(usable)
+        self.kbd_idle_spin.set_sensitive(usable and idle_off)
+        hours = c.keyboard_schedule == "hours"
+        for widget in self.kbd_sun_rows:
+            widget.set_visible(not hours)
+        for widget in self.kbd_hour_rows:
+            widget.set_visible(hours)
         maximum = s.get("kbd_max", 0)
         level = s.get("kbd_level", -1)
         if not known:
-            text = ("Start the service to control the keyboard light." if not self.daemon_up
-                    else "")
+            text = (_("Start the service to control the keyboard light.")
+                    if not self.daemon_up else "")
         elif not present:
-            text = ("No keyboard light found here. Only lights the system can set are "
-                    "supported: UPower sees none on this computer.")
+            text = _("No keyboard light found here. Only lights the system can set are "
+                     "supported: UPower sees none on this computer.")
         elif not c.keyboard_enabled:
-            text = f"Keyboard light found, levels 0–{maximum}."
+            text = _("Keyboard light found, levels 0–{maximum}.").format(maximum=maximum)
         else:
             mode = s.get("kbd_mode")
-            shown = f"{level} of {maximum}" if level >= 0 else "unknown"
+            shown = (_("{level} of {maximum}").format(level=level, maximum=maximum)
+                     if level >= 0 else _("unknown"))
+            following = s.get("kbd_next")
             if mode == "day":
-                text = f"Off for the day; comes on at {clock(s.get('kbd_next'))}."
+                text = _("Off; comes on at {time}.").format(time=clock(following))
+            elif mode == "night" and following:
+                text = _("On at {level}; goes off at {time}.").format(
+                    level=shown, time=clock(following))
             elif mode == "night":
-                text = f"On at {shown} for the night; goes off at {clock(s.get('kbd_next'))}."
+                text = _("On at {level}.").format(level=shown)
             elif mode == "manual":
-                text = f"Set with the keys to {shown} until {clock(s.get('kbd_until'))}."
+                text = _("Set with the keys to {level} until {time}.").format(
+                    level=shown, time=clock(s.get("kbd_until")))
             elif mode == "idle":
-                text = "Off while nobody types."
+                text = _("Off while nobody types.")
             else:
                 text = ""
-            if c.keyboard_idle_off and not s.get("kbd_idle"):
-                text += ("\nThis desktop does not report idle time, so “Off when idle” "
-                         "cannot work here.")
+            if c.keyboard_idle_off is None and firmware_off:
+                text += "\n" + _("The keyboard turns its light off by itself after "
+                                 "{seconds} s without typing, so Luxtide leaves that to "
+                                 "it.").format(seconds=firmware_off)
+            elif idle_off and not s.get("kbd_idle"):
+                text += "\n" + _("This desktop does not report idle time, so “Off when "
+                                 "idle” cannot work here.")
         self.kbd_status.set_text(text)
-        notes = keyboard_backend.desktop_notes(c.keyboard_idle_off, c.keyboard_idle_seconds) \
-            if c.keyboard_enabled and (present or not known) else []
+        notes = keyboard_backend.desktop_notes(idle_off, c.keyboard_idle_seconds) \
+            if usable else []
         texts = tuple(note.text for note in notes)
         if texts != self._keyboard_notes:
             self._keyboard_notes = texts
@@ -1232,19 +1314,19 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _build_general(self):
         grid = self._grid()
         self.tray_switch = self._switch(lambda v: self._set("tray_enabled", v))
-        self._row(grid, 0, "Tray icon", self.tray_switch,
-                  "on GNOME this needs the AppIndicator extension")
+        self._row(grid, 0, _("Tray icon"), self.tray_switch,
+                  _("on GNOME this needs the AppIndicator extension"))
         self.show_level_switch = self._switch(lambda v: self._set("tray_show_level", v))
-        self._row(grid, 1, "Show the percentage", self.show_level_switch,
-                  "next to the icon on GNOME, inside it on other desktops")
+        self._row(grid, 1, _("Show the percentage"), self.show_level_switch,
+                  _("next to the icon on GNOME, inside it on other desktops"))
         self.presets_entry = Gtk.Entry(width_chars=20)
         self.presets_entry.connect("changed", self._presets_changed)
-        self._row(grid, 2, "Pause durations", self.presets_entry,
-                  "minutes, comma separated, offered in the tray menu")
+        self._row(grid, 2, _("Pause durations"), self.presets_entry,
+                  _("minutes, comma separated, offered in the tray menu"))
         self.autostart_switch = Gtk.Switch(halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
         self.autostart_switch.connect("notify::active", self._autostart_changed)
-        self._row(grid, 3, "Start at login", self.autostart_switch,
-                  "also in the tray menu and in the desktop's startup settings")
+        self._row(grid, 3, _("Start at login"), self.autostart_switch,
+                  _("also in the tray menu and in the desktop's startup settings"))
         return grid
 
     def _presets_changed(self, entry):
@@ -1268,7 +1350,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         try:
             autostart.set_enabled(switch.get_active())
         except OSError as error:
-            self.error_label.set_text(f"Could not change start at login: {error}")
+            self.error_label.set_text(
+                _("Could not change start at login: {error}").format(error=error))
 
     # --- footer --------------------------------------------------------------------
 
@@ -1279,11 +1362,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
         row = Gtk.Box(spacing=8)
         self.path_label = label("", ("dim", "small"), wrap=True)
         self.path_label.set_hexpand(True)
-        undo = Gtk.Button(label="Undo my changes",
-                          tooltip_text="Restore the settings as they were when this "
-                                       "window opened")
+        undo = Gtk.Button(label=_("Undo my changes"),
+                          tooltip_text=_("Restore the settings as they were when this "
+                                         "window opened"))
         undo.connect("clicked", self._undo)
-        open_file = Gtk.Button(label="Open file")
+        open_file = Gtk.Button(label=_("Open file"))
         open_file.connect("clicked", self._open_file)
         row.append(self.path_label)
         row.append(open_file)
@@ -1291,13 +1374,13 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.append(row)
         return box
 
-    def _undo(self, *_):
+    def _undo(self, *_args):
         self.cfg = copy.deepcopy(self.original)
         self._fill()
         self._loading = False
         self.changed()
 
-    def _open_file(self, *_):
+    def _open_file(self, *_args):
         path = self.cfg.source or paths.config_file()
         if not path.exists():
             config_module.save(self.cfg, path)
@@ -1322,14 +1405,14 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.refresh_spin.set_value(c.weather_refresh_minutes)
         self.use_zone_check.set_active(c.latitude is None)
         try:
-            lat, lon, _ = c.location()
+            lat, lon, __ = c.location()
         except ConfigError:
             lat, lon = 0.0, 0.0
         self.latitude_spin.set_value(lat)
         self.longitude_spin.set_value(lon)
         self.timezone_entry.set_text(c.timezone)
         self.timezone_entry.set_placeholder_text(
-            f"system ({solar.system_timezone_name() or 'UTC'})")
+            _("system ({zone})").format(zone=solar.system_timezone_name() or "UTC"))
         self.follow_location_switch.set_active(c.location_follow)
         self._fill_location_note()
         d = c.ddc
@@ -1344,9 +1427,14 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.method_dropdown.set_selected(METHODS.index(c.backlight_method))
         self.follow_switch.set_active(c.backlight_follow_manual)
         self.kbd_switch.set_active(c.keyboard_enabled)
+        self.kbd_when.set_selected(KEYBOARD_SCHEDULES.index(c.keyboard_schedule))
         self.kbd_sunset.set_value(c.keyboard_after_sunset)
         self.kbd_sunrise.set_value(c.keyboard_after_sunrise)
-        self.kbd_idle_switch.set_active(c.keyboard_idle_off)
+        for entry, minutes in ((self.kbd_on_at, c.keyboard_on_at),
+                               (self.kbd_off_at, c.keyboard_off_at)):
+            if config_module.clock_minutes(entry.get_text()) != minutes:
+                entry.set_text(config_module.clock_text(minutes))
+        self.kbd_idle.set_selected(IDLE_CHOICES.index(c.keyboard_idle_off))
         self.kbd_idle_spin.set_value(c.keyboard_idle_seconds)
         self.tray_switch.set_active(c.tray_enabled)
         self.show_level_switch.set_active(c.tray_show_level)
@@ -1403,22 +1491,22 @@ class SettingsWindow(Gtk.ApplicationWindow):
 
     def _call(self, method, *args):
         if self.client is None:
-            self.error_label.set_text("No session bus.")
+            self.error_label.set_text(_("No session bus."))
             return False
         try:
             getattr(self.client, method)(*args)
             return True
         except DaemonUnavailable:
-            self.error_label.set_text("The service is not running: start it first.")
+            self.error_label.set_text(_("The service is not running: start it first."))
         except DaemonError as error:
             self.error_label.set_text(str(error))
         return False
 
-    def _start_daemon(self, *_):
+    def _start_daemon(self, *_args):
         if not start_daemon():
-            self.error_label.set_text("Could not start the service; is it installed?")
+            self.error_label.set_text(_("Could not start the service; is it installed?"))
 
-    def _on_close(self, *_):
+    def _on_close(self, *_args):
         if self._trying:
             self._stop_trying()
         if self._save_source:
@@ -1431,22 +1519,22 @@ class PauseWindow(Gtk.ApplicationWindow):
     """"Pause for…" from the tray: any length, or until a time of day."""
 
     def __init__(self, app):
-        super().__init__(application=app, title="Pause brightness", resizable=False)
+        super().__init__(application=app, title=_("Pause brightness"), resizable=False)
         self.client = None
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18,
                       margin_bottom=18, margin_start=18, margin_end=18)
-        box.append(label("Pause automatic brightness", ("section-title",)))
+        box.append(label(_("Pause automatic brightness"), ("section-title",)))
         prefs = load_ui_prefs()
-        self.for_radio = Gtk.CheckButton(label="For", active=True)
+        self.for_radio = Gtk.CheckButton(label=_("For"), active=True)
         self.minutes = Gtk.SpinButton.new_with_range(1, 1440, 5)
         self.minutes.set_value(prefs.get("last_pause_minutes", 45))
         row = Gtk.Box(spacing=8)
         row.append(self.for_radio)
         row.append(self.minutes)
-        row.append(label("minutes"))
+        row.append(label(_("minutes")))
         box.append(row)
 
-        self.until_radio = Gtk.CheckButton(label="Until", group=self.for_radio)
+        self.until_radio = Gtk.CheckButton(label=_("Until"), group=self.for_radio)
         later = time.localtime(time.time() + 3600)
         self.hour = Gtk.SpinButton.new_with_range(0, 23, 1)
         self.hour.set_value(later.tm_hour)
@@ -1461,16 +1549,16 @@ class PauseWindow(Gtk.ApplicationWindow):
         row.append(label(":"))
         row.append(self.minute)
         box.append(row)
-        self.minutes.connect("value-changed", lambda *_: self.for_radio.set_active(True))
-        self.hour.connect("value-changed", lambda *_: self.until_radio.set_active(True))
-        self.minute.connect("value-changed", lambda *_: self.until_radio.set_active(True))
+        self.minutes.connect("value-changed", lambda *_args: self.for_radio.set_active(True))
+        self.hour.connect("value-changed", lambda *_args: self.until_radio.set_active(True))
+        self.minute.connect("value-changed", lambda *_args: self.until_radio.set_active(True))
 
         self.message = label("", ("error-text",), wrap=True)
         box.append(self.message)
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
-        cancel = Gtk.Button(label="Cancel")
-        cancel.connect("clicked", lambda *_: self.close())
-        ok = Gtk.Button(label="Pause")
+        cancel = Gtk.Button(label=_("Cancel"))
+        cancel.connect("clicked", lambda *_args: self.close())
+        ok = Gtk.Button(label=_("Pause"))
         ok.add_css_class("suggested-action")
         ok.connect("clicked", self._pause)
         buttons.append(cancel)
@@ -1479,7 +1567,7 @@ class PauseWindow(Gtk.ApplicationWindow):
         self.set_child(box)
         self.set_default_widget(ok)
 
-    def _pause(self, *_):
+    def _pause(self, *_args):
         if self.for_radio.get_active():
             minutes = int(self.minutes.get_value())
             until = int(time.time() + minutes * 60)
@@ -1503,7 +1591,7 @@ class KeyboardOfferWindow(Gtk.ApplicationWindow):
     """Asked once, by the daemon, when it finds a keyboard light."""
 
     def __init__(self, app):
-        super().__init__(application=app, title="Keyboard light", resizable=False)
+        super().__init__(application=app, title=_("Keyboard light"), resizable=False)
         try:
             self.cfg, error = config_module.load(), None
         except ConfigError as failure:
@@ -1512,22 +1600,29 @@ class KeyboardOfferWindow(Gtk.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18,
                       margin_bottom=18, margin_start=18, margin_end=18)
         self.content = box
-        box.append(label("Turn the keyboard light off by day?", ("section-title",)))
-        box.append(label("This computer has a keyboard light. Luxtide can turn it off from "
-                         "sunrise to sunset, and back on at night at the level you last set "
-                         "with the keys. The keys keep working: a change you make holds "
-                         "until the next sunrise or sunset.", wrap=True, max_chars=58))
+        box.append(label(_("Turn the keyboard light off by day?"), ("section-title",)))
+        box.append(label(_("This computer has a keyboard light. Luxtide can turn it off from "
+                           "sunrise to sunset, and back on at night at the level you last set "
+                           "with the keys; other hours can be set in the settings. The keys "
+                           "keep working: a change you make holds until the light is next due "
+                           "to change."), wrap=True, max_chars=58))
         seconds = (self.cfg or defaults).keyboard_idle_seconds
         self.idle_check = Gtk.CheckButton(
-            label=f"Also turn it off after {seconds} s without typing")
+            label=_("Also turn it off after {seconds} s without typing").format(
+                seconds=seconds), active=True)
         from .. import idle
         from ..backends.backlight import _Bus
         try:
             source = idle.available(_Bus(system=False))
         except Exception:
             source = ""
-        self.idle_check.set_visible(bool(source))
+        firmware_off = keyboard_backend.firmware_timeout(keyboard_backend.led_dir())
+        self.idle_check.set_visible(bool(source) and not firmware_off)
         box.append(self.idle_check)
+        if firmware_off:
+            box.append(label(_("The keyboard itself turns its light off after {seconds} s "
+                               "without typing.").format(seconds=firmware_off),
+                             ("dim",), wrap=True, max_chars=58))
         for note in keyboard_backend.desktop_notes(False, seconds):
             if note.warning:
                 box.append(note_widget(note, max_chars=44))
@@ -1535,11 +1630,11 @@ class KeyboardOfferWindow(Gtk.ApplicationWindow):
         self.message.set_visible(bool(error))
         box.append(self.message)
         bottom = Gtk.Box(spacing=8)
-        self.never = Gtk.CheckButton(label="Don't ask again", hexpand=True)
+        self.never = Gtk.CheckButton(label=_("Don't ask again"), hexpand=True)
         bottom.append(self.never)
-        later = Gtk.Button(label="Not now")
-        later.connect("clicked", lambda *_: self.close())
-        turn_on = Gtk.Button(label="Turn on")
+        later = Gtk.Button(label=_("Not now"))
+        later.connect("clicked", lambda *_args: self.close())
+        turn_on = Gtk.Button(label=_("Turn on"))
         turn_on.add_css_class("suggested-action")
         turn_on.set_sensitive(self.cfg is not None)
         turn_on.connect("clicked", self._turn_on)
@@ -1559,18 +1654,19 @@ class KeyboardOfferWindow(Gtk.ApplicationWindow):
             config_module.save(cfg)
             return True
         except (ConfigError, OSError) as error:
-            self.message.set_text(f"Could not save the settings: {error}")
+            self.message.set_text(_("Could not save the settings: {error}").format(error=error))
             self.message.set_visible(True)
             return False
 
-    def _turn_on(self, *_):
-        if self._save(keyboard_enabled=True, keyboard_offer=False,
-                      keyboard_idle_off=self.idle_check.get_active()
-                      and self.idle_check.get_visible()):
+    def _turn_on(self, *_args):
+        # Ticked, or not offered: automatic; unticked: no.
+        idle_off = None if self.idle_check.get_active() or not self.idle_check.get_visible() \
+            else False
+        if self._save(keyboard_enabled=True, keyboard_offer=False, keyboard_idle_off=idle_off):
             self._decided = True
             self.close()
 
-    def _closing(self, *_):
+    def _closing(self, *_args):
         if not self._decided and self.never.get_active() and self.cfg is not None:
             self._save(keyboard_offer=False)
         return False

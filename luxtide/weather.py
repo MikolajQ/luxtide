@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 
 from . import __version__, paths
+from .i18n import _
 
 API_URL = "https://api.open-meteo.com/v1/forecast"
 PROVIDER = "Open-Meteo"
@@ -91,12 +92,12 @@ def parse_response(data, latitude, longitude, fetched_at):
         pairs = [(int(t), float(c)) for t, c in zip(hourly["time"], hourly["cloud_cover"])
                  if c is not None]
     except (KeyError, TypeError, ValueError) as error:
-        raise WeatherError(f"unexpected response: {error}") from None
+        raise WeatherError(_("unexpected response: {error}").format(error=error)) from None
     if len(pairs) < 2:
-        raise WeatherError("forecast has no cloud cover data")
+        raise WeatherError(_("forecast has no cloud cover data"))
     pairs.sort()
     return Forecast(fetched_at, round_coordinate(latitude), round_coordinate(longitude),
-                    [t for t, _ in pairs], [max(0.0, min(100.0, c)) for _, c in pairs])
+                    [t for t, __ in pairs], [max(0.0, min(100.0, c)) for __, c in pairs])
 
 
 def fetch(latitude, longitude, timeout=20, opener=urllib.request.urlopen):
@@ -110,7 +111,7 @@ def fetch(latitude, longitude, timeout=20, opener=urllib.request.urlopen):
     except (OSError, ValueError) as error:
         raise WeatherError(str(error)) from None
     if isinstance(data, dict) and data.get("error"):
-        raise WeatherError(str(data.get("reason", "request refused")))
+        raise WeatherError(str(data.get("reason", _("request refused"))))
     return parse_response(data, latitude, longitude, time.time())
 
 
