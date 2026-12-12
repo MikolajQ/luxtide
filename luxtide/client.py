@@ -64,6 +64,10 @@ class Client:
     def resume(self):
         self.call("Resume")
 
+    def set_keyboard(self, level):
+        """-1 = back to the sun, -2 = on at the remembered level, else a raw level."""
+        self.call("SetKeyboard", "(i)", (int(level),))
+
     def preview(self, level):
         self.call("Preview", "(i)", (int(level),))
 

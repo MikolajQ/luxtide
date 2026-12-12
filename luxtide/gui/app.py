@@ -19,6 +19,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .. import (SETTINGS_APP_ID, autostart, config as config_module, locate,  # noqa: E402
                paths, policy, solar, weather)
+from ..backends import keyboard as keyboard_backend  # noqa: E402
 from ..client import Client, DaemonError, DaemonUnavailable  # noqa: E402
 from ..config import METHODS, ConfigError, DisplaySettings  # noqa: E402
 from ..prefs import load_ui_prefs, remember  # noqa: E402
@@ -55,6 +56,28 @@ def duration_text(minutes):
         return f"{minutes} min"
     hours, rest = divmod(minutes, 60)
     return f"{hours} h" + (f" {rest} min" if rest else "")
+
+
+def open_command(argv):
+    """Start a desktop's settings program, if it is installed."""
+    if argv and shutil.which(argv[0]):
+        Gio.Subprocess.new(list(argv), Gio.SubprocessFlags.NONE)
+        return True
+    return False
+
+
+def note_widget(note, max_chars=72):
+    """A note about what the desktop does with the keyboard light by itself."""
+    row = Gtk.Box(spacing=12)
+    text = label(note.text, ("warning-text",) if note.warning else ("dim", "small"), wrap=True,
+                 max_chars=max_chars)
+    text.set_hexpand(True)
+    row.append(text)
+    if note.command and shutil.which(note.command[0]):
+        button = Gtk.Button(label=note.button, valign=Gtk.Align.CENTER)
+        button.connect("clicked", lambda *_: open_command(note.command))
+        row.append(button)
+    return row
 
 
 def label(text="", css=(), xalign=0.0, wrap=False, max_chars=-1):
@@ -102,6 +125,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._display_keys = None
         self._hint_source = None
         self._locate_window = None
+        self._keyboard_notes = None
 
         self._build()
         self._fill()
@@ -126,6 +150,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         if self._loading:
             return
         self._update_sensitivity()
+        self._update_keyboard()
         try:
             self.cfg.validate()
             self.error_label.set_text("")
@@ -232,6 +257,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
         content.append(self._expander("Displays", self._build_displays()))
         content.append(self._expander("DDC/CI monitors", self._build_ddc()))
         content.append(self._expander("Laptop backlight", self._build_backlight()))
+        self.keyboard_expander = self._expander("Keyboard light", self._build_keyboard())
+        content.append(self.keyboard_expander)
         content.append(self._expander("General", self._build_general()))
         content.append(self._build_footer())
 
@@ -331,8 +358,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         return box
 
     def _open_power_settings(self, *_):
-        if shutil.which("gnome-control-center"):
-            Gio.Subprocess.new(["gnome-control-center", "power"], Gio.SubprocessFlags.NONE)
+        open_command(keyboard_backend.GNOME_POWER)
 
     def _dismiss_ambient(self, *_):
         remember("ambient_notice_seen", True)
@@ -1113,6 +1139,94 @@ class SettingsWindow(Gtk.ApplicationWindow):
                   "a change made with the keys holds until the next phase")
         return grid
 
+    # --- keyboard light ------------------------------------------------------------
+
+    def _build_keyboard(self):
+        grid = self._grid()
+        self.kbd_switch = self._switch(self._keyboard_toggled)
+        self._row(grid, 0, "Off by day, on at night", self.kbd_switch,
+                  "at the level last set with the keys; a key press holds until the "
+                  "next sunrise or sunset")
+        self.kbd_sunset = self._spin(-180, 180, 5, 0,
+                                     lambda v: self._set("keyboard_after_sunset", int(v)))
+        self._row(grid, 1, "Comes on", self.kbd_sunset, "minutes after sunset (negative: before)")
+        self.kbd_sunrise = self._spin(-180, 180, 5, 0,
+                                      lambda v: self._set("keyboard_after_sunrise", int(v)))
+        self._row(grid, 2, "Goes off", self.kbd_sunrise, "minutes after sunrise")
+        self.kbd_idle_switch = self._switch(lambda v: self._set("keyboard_idle_off", v))
+        self.kbd_idle_spin = self._spin(5, 3600, 5, 0,
+                                        lambda v: self._set("keyboard_idle_seconds", int(v)))
+        idle_box = Gtk.Box(spacing=10)
+        idle_box.append(self.kbd_idle_switch)
+        idle_box.append(self.kbd_idle_spin)
+        idle_box.append(label("seconds"))
+        self._row(grid, 3, "Off when idle", idle_box,
+                  "without typing or touching the mouse; back on at the first touch")
+        self.kbd_status = label("", ("dim",), wrap=True)
+        grid.attach(self.kbd_status, 0, 4, 3, 1)
+        self.kbd_notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        grid.attach(self.kbd_notes, 0, 5, 3, 1)
+        return grid
+
+    def _keyboard_toggled(self, value):
+        if self._loading:
+            return
+        self.cfg.keyboard_enabled = value
+        self.cfg.keyboard_offer = False          # decided: no need to ask
+        self.changed()
+
+    def _update_keyboard(self):
+        s = self.status if self.daemon_up else {}
+        c = self.cfg
+        present = s.get("kbd_present")
+        known = "kbd_present" in s
+        self.kbd_switch.set_sensitive(present or not known)
+        for widget in (self.kbd_sunset, self.kbd_sunrise, self.kbd_idle_switch):
+            widget.set_sensitive(c.keyboard_enabled and (present or not known))
+        self.kbd_idle_spin.set_sensitive(c.keyboard_enabled and c.keyboard_idle_off
+                                         and (present or not known))
+        maximum = s.get("kbd_max", 0)
+        level = s.get("kbd_level", -1)
+        if not known:
+            text = ("Start the service to control the keyboard light." if not self.daemon_up
+                    else "")
+        elif not present:
+            text = ("No keyboard light found here. Only lights the system can set are "
+                    "supported: UPower sees none on this computer.")
+        elif not c.keyboard_enabled:
+            text = f"Keyboard light found, levels 0–{maximum}."
+        else:
+            mode = s.get("kbd_mode")
+            shown = f"{level} of {maximum}" if level >= 0 else "unknown"
+            if mode == "day":
+                text = f"Off for the day; comes on at {clock(s.get('kbd_next'))}."
+            elif mode == "night":
+                text = f"On at {shown} for the night; goes off at {clock(s.get('kbd_next'))}."
+            elif mode == "manual":
+                text = f"Set with the keys to {shown} until {clock(s.get('kbd_until'))}."
+            elif mode == "idle":
+                text = "Off while nobody types."
+            else:
+                text = ""
+            if c.keyboard_idle_off and not s.get("kbd_idle"):
+                text += ("\nThis desktop does not report idle time, so “Off when idle” "
+                         "cannot work here.")
+        self.kbd_status.set_text(text)
+        notes = keyboard_backend.desktop_notes(c.keyboard_idle_off, c.keyboard_idle_seconds) \
+            if c.keyboard_enabled and (present or not known) else []
+        texts = tuple(note.text for note in notes)
+        if texts != self._keyboard_notes:
+            self._keyboard_notes = texts
+            while child := self.kbd_notes.get_first_child():
+                self.kbd_notes.remove(child)
+            for note in notes:
+                self.kbd_notes.append(note_widget(note))
+        self.kbd_notes.set_visible(bool(notes))
+
+    def show_keyboard(self):
+        self.keyboard_expander.set_expanded(True)
+        GLib.idle_add(lambda: (self.kbd_switch.grab_focus(), False)[1])
+
     # --- general -----------------------------------------------------------------
 
     def _build_general(self):
@@ -1229,6 +1343,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.backlight_switch.set_active(c.backlight_enabled)
         self.method_dropdown.set_selected(METHODS.index(c.backlight_method))
         self.follow_switch.set_active(c.backlight_follow_manual)
+        self.kbd_switch.set_active(c.keyboard_enabled)
+        self.kbd_sunset.set_value(c.keyboard_after_sunset)
+        self.kbd_sunrise.set_value(c.keyboard_after_sunrise)
+        self.kbd_idle_switch.set_active(c.keyboard_idle_off)
+        self.kbd_idle_spin.set_value(c.keyboard_idle_seconds)
         self.tray_switch.set_active(c.tray_enabled)
         self.show_level_switch.set_active(c.tray_show_level)
         self.presets_entry.set_text(", ".join(str(p) for p in c.tray_pause_presets))
@@ -1240,6 +1359,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._update_sensitivity()
         self._update_status()
         self._update_weather_label()
+        self._update_keyboard()
 
     # --- daemon ------------------------------------------------------------------
 
@@ -1267,6 +1387,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._update_status()
         self._update_displays()
         self._update_weather_label()
+        self._update_keyboard()
 
     def _on_status(self, status):
         self.daemon_up = True
@@ -1274,6 +1395,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.status = status
         self._update_status()
         self._update_displays()
+        self._update_keyboard()
         self._fill_location_note()
         if stamp != self.forecast_stamp:
             self.forecast_stamp = stamp
@@ -1377,6 +1499,83 @@ class PauseWindow(Gtk.ApplicationWindow):
         self.close()
 
 
+class KeyboardOfferWindow(Gtk.ApplicationWindow):
+    """Asked once, by the daemon, when it finds a keyboard light."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title="Keyboard light", resizable=False)
+        try:
+            self.cfg, error = config_module.load(), None
+        except ConfigError as failure:
+            self.cfg, error = None, str(failure)
+        defaults = config_module.Config()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=18,
+                      margin_bottom=18, margin_start=18, margin_end=18)
+        self.content = box
+        box.append(label("Turn the keyboard light off by day?", ("section-title",)))
+        box.append(label("This computer has a keyboard light. Luxtide can turn it off from "
+                         "sunrise to sunset, and back on at night at the level you last set "
+                         "with the keys. The keys keep working: a change you make holds "
+                         "until the next sunrise or sunset.", wrap=True, max_chars=58))
+        seconds = (self.cfg or defaults).keyboard_idle_seconds
+        self.idle_check = Gtk.CheckButton(
+            label=f"Also turn it off after {seconds} s without typing")
+        from .. import idle
+        from ..backends.backlight import _Bus
+        try:
+            source = idle.available(_Bus(system=False))
+        except Exception:
+            source = ""
+        self.idle_check.set_visible(bool(source))
+        box.append(self.idle_check)
+        for note in keyboard_backend.desktop_notes(False, seconds):
+            if note.warning:
+                box.append(note_widget(note, max_chars=44))
+        self.message = label(error or "", ("error-text",), wrap=True, max_chars=58)
+        self.message.set_visible(bool(error))
+        box.append(self.message)
+        bottom = Gtk.Box(spacing=8)
+        self.never = Gtk.CheckButton(label="Don't ask again", hexpand=True)
+        bottom.append(self.never)
+        later = Gtk.Button(label="Not now")
+        later.connect("clicked", lambda *_: self.close())
+        turn_on = Gtk.Button(label="Turn on")
+        turn_on.add_css_class("suggested-action")
+        turn_on.set_sensitive(self.cfg is not None)
+        turn_on.connect("clicked", self._turn_on)
+        bottom.append(later)
+        bottom.append(turn_on)
+        box.append(bottom)
+        self.set_child(box)
+        self.set_default_widget(turn_on)
+        self.connect("close-request", self._closing)
+        self._decided = False
+
+    def _save(self, **changes):
+        try:
+            cfg = config_module.load()        # fresh: the settings window may have saved
+            for name, value in changes.items():
+                setattr(cfg, name, value)
+            config_module.save(cfg)
+            return True
+        except (ConfigError, OSError) as error:
+            self.message.set_text(f"Could not save the settings: {error}")
+            self.message.set_visible(True)
+            return False
+
+    def _turn_on(self, *_):
+        if self._save(keyboard_enabled=True, keyboard_offer=False,
+                      keyboard_idle_off=self.idle_check.get_active()
+                      and self.idle_check.get_visible()):
+            self._decided = True
+            self.close()
+
+    def _closing(self, *_):
+        if not self._decided and self.never.get_active() and self.cfg is not None:
+            self._save(keyboard_offer=False)
+        return False
+
+
 def short_path(path):
     """A path with the home directory written as ~, as people read it."""
     home = os.path.expanduser("~")
@@ -1423,11 +1622,21 @@ class App(Gtk.Application):
         if "--pause" in args:
             PauseWindow(self).present()
             return 0
+        if "--offer-keyboard" in args:
+            offer = KeyboardOfferWindow(self)
+            offer.present()
+            if "--screenshot" in args:
+                path = args[args.index("--screenshot") + 1]
+                GLib.timeout_add(1000, lambda: (save_screenshot(offer.content, path),
+                                                self.quit(), False)[2])
+            return 0
         if self.window is None:
             self.window = SettingsWindow(self)
         self.window.present()
         if "--locate" in args:
             self.window._open_locate()
+        if "--keyboard" in args:
+            self.window.show_keyboard()
         if "--screenshot" in args:
             path = args[args.index("--screenshot") + 1]
             expand = "--expand" in args

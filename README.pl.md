@@ -21,6 +21,7 @@ jasność, nie wchodzi ci w drogę.
 | **Równo dla oka** | Przejścia mają kształt dobrany pod wzrok, nie pod sprzęt: domyślnie krzywa geometryczna, więc zmierzch nie trzyma pełnej jasności przez godzinę, by potem nagle zgasnąć. |
 | **Pogoda** | Opcjonalnie: do 40 % mniej światła przy pełnym zachmurzeniu (do ustawienia), z prognozy [Open-Meteo](https://open-meteo.com). Ku nocy efekt wygasa. |
 | **Monitory i laptopy** | Monitory zewnętrzne przez DDC/CI (`ddcutil`); ekrany laptopów przez GNOME, KDE Plasma albo logind, więc suwak i klawisze pulpitu dalej działają. Bez roota. |
+| **Podświetlenie klawiatury** | Za dnia wyłączone, w nocy włączone na ostatnio wybranym poziomie, opcjonalnie gaśnie, gdy nie piszesz. Współpracuje z tym, co z podświetleniem robią GNOME i Plasma. |
 | **Decydujesz ty** | Ręcznie ustawiony poziom obowiązuje do następnej fazy dnia. Pauza na dowolny czas albo do wybranej godziny. W GNOME i Plasmie klawisze jasności zmieniają ją własnym, drobniejszym krokiem Luxtide. |
 | **Trzy sposoby obsługi** | Ikona w zasobniku albo widżet panelu Plasmy, okno ustawień w GTK 4 z krzywą do przeciągania i polecenia `luxtide` oraz `dim`. Wszystko przez jedno API D-Bus. |
 | **Lokalizacja jednym kliknięciem** | Usługa lokalizacji pulpitu, wyszukiwarka miejscowości albo mapa. Bez nich: miasto odniesienia twojej strefy czasowej. |
@@ -119,6 +120,7 @@ znalazł.
 | `dim -c 60` | kontrast DDC, jednorazowo (harmonogram nigdy nie zmienia kontrastu) |
 | `luxtide profile 2026-12-21` | krzywa dla wybranego dnia |
 | `luxtide weather` | używana prognoza |
+| `luxtide keyboard on`, `off`, `2` | podświetlenie klawiatury do najbliższego wschodu albo zachodu; `auto` oddaje je słońcu |
 | `luxtide-settings` | okno ustawień |
 
 **Menu w zasobniku:** gotowe poziomy, *Pause* z konfigurowalnymi czasami
@@ -269,6 +271,45 @@ systemctl --user restart luxtide
 
 Kończy się z sesją albo po `systemctl --user unset-environment LUXTIDE_TRACE`
 i ponownym restarcie.
+
+## Podświetlenie klawiatury
+
+Luxtide może wyłączać podświetlenie klawiatury laptopa o wschodzie słońca i
+włączać je o zachodzie, z przesunięciem do trzech godzin w każdą stronę. W
+nocy włącza je na poziomie ostatnio ustawionym klawiszami, do tego czasu na
+najwyższym. Zmiana klawiszem obowiązuje do najbliższego wschodu albo
+zachodu; w nocy staje się też poziomem na kolejne noce. *Off when idle*
+dodatkowo gasi podświetlenie po zadanym czasie bez pisania i ruchu myszą, do
+pierwszego dotknięcia.
+
+Funkcja jest wyłączona, dopóki jej nie włączysz. Gdy usługa wykryje
+podświetlenie klawiatury, raz o to zapyta, z opcją *Don't ask again*.
+Później: okno ustawień, sekcja *Keyboard light*, albo `[keyboard]` w pliku
+konfiguracji.
+
+Działa każde podświetlenie, które udostępnia UPower
+(`org.freedesktop.UPower.KbdBacklight`, dioda `*::kbd_backlight`), czyli w
+większości laptopów. Dwa rodzaje nie działają: klawiatury RGB sterowane
+narzędziami producenta oraz podświetlenie, którym rządzi wyłącznie firmware
+(klawisz Fn obsługiwany przez kontroler bez wiedzy systemu). W takim
+przypadku okno ustawień pisze, że nie znalazło podświetlenia.
+
+Czas bezczynności pochodzi z Muttera w GNOME, a gdzie indziej z protokołu
+Wayland `ext-idle-notify-v1`: Plasma 6, sway, Hyprland, niri i inne. Na X11
+i w kompozytorach bez tego protokołu *Off when idle* nie działa; reszta tak.
+
+Co trzeba zmienić w pulpicie, żeby nie było konfliktów:
+
+- **GNOME:** nic. Luxtide zmienia podświetlenie przez gsd-power, więc
+  przygaszanie przy bezczynności, klawisze i suwak w szybkich ustawieniach
+  działają po staremu.
+- **Plasma:** w profilach zasilania (Ustawienia systemowe, *Zarządzanie
+  energią*) wyłącz *Jasność klawiatury*. Inaczej Plasma ustawia ją przy
+  każdej zmianie zasilania i przy logowaniu, a Luxtide chwilę później
+  przywraca swój poziom, więc podświetlenie mignie. Okno ustawień ostrzega o
+  tym i otwiera tę stronę.
+
+Jak Luxtide rozróżnia zmiany w [wersji angielskiej](README.md#keyboard-light).
 
 ## Dla zaawansowanych
 

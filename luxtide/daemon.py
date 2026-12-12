@@ -24,7 +24,10 @@ from .backends import shell_state
 from .backends.backlight import (DESKTOP_NAMES, BacklightActuator, KernelNotify, _Bus,
                                  _ScaleStore, session_idle_ms)
 from .backends.ddc import DdcActuator
+from .backends.keyboard import GSD, POWERDEVIL, KeyboardLight
 from .curve import Schedule
+from .idle import MUTTER, IdleMonitor
+from .keyboard import Keyboard
 from .outputs import Output
 
 log = logging.getLogger("luxtide")
@@ -43,10 +46,15 @@ WEATHER_LOOKAHEAD = 3 * 3600
 FOLLOW_START_DELAY = 20       # let the session settle before asking where we are
 FOLLOW_NETWORK_DELAY = 15     # a new network needs a moment before Wi-Fi scans help
 FOLLOW_MIN_INTERVAL = 600
+OFFER_DELAY = 20              # after the keyboard light is found: let the desktop settle
+# Services whose arrival may set the keyboard light, or change how idle
+# times are told.
+KEYBOARD_NAMES = (GSD, POWERDEVIL, MUTTER, "org.kde.KWin")
 ERROR = "io.github.MikolajQ.Luxtide.Error"
 # What OpenSettings may ask the settings window for; nothing else reaches
 # its command line.
-SETTINGS_PAGES = {"": (), "pause": ("--pause",), "locate": ("--locate",)}
+SETTINGS_PAGES = {"": (), "pause": ("--pause",), "locate": ("--locate",),
+                  "keyboard": ("--keyboard",)}
 
 INTERFACE_XML = f"""
 <node>
@@ -68,6 +76,9 @@ INTERFACE_XML = f"""
       <arg name="until" type="x" direction="in"/>
     </method>
     <method name="Resume"/>
+    <method name="SetKeyboard">
+      <arg name="level" type="i" direction="in"/>
+    </method>
     <method name="Preview">
       <arg name="level" type="i" direction="in"/>
     </method>
@@ -185,6 +196,8 @@ class Daemon:
         self._power_settings = None
         self.light_sensor = None          # unknown until asked
         self._sensor_asked = False
+        self.keyboard = None
+        self._keyboard_offered = False
 
     # --- configuration and state ------------------------------------------
 
@@ -212,6 +225,8 @@ class Daemon:
         was_on = self._follow_was_on
         self._zone = self.cfg.zone_name()
         self.rescan()
+        if self.keyboard is not None:
+            self.keyboard.configure(self.cfg, self.schedule)
         self._sync_tray()
         self.weather_check()
         if self.cfg.location_follow and not was_on:
@@ -279,6 +294,8 @@ class Daemon:
             log.info("pause or manual level ended, back to the schedule")
             self._save_state()
         self._check_timezone()
+        if self.keyboard is not None:
+            self.keyboard.update(publish=False)
         if self.schedule is None:
             self.decision = None
             self.publish()
@@ -786,6 +803,8 @@ class Daemon:
         s["step"] = cfg.step
         # GNOME's sensor-driven brightness is kept off while we drive the panel.
         s["gnome_ambient_off"] = bool(self.light_sensor) and self._uses_shell()
+        if self.keyboard is not None:
+            s.update(self.keyboard.status())
         return s
 
     @staticmethod
@@ -957,6 +976,10 @@ class Daemon:
                 self.pause(args[0])
             elif method == "Resume":
                 self.resume()
+            elif method == "SetKeyboard":
+                if self.keyboard is None:
+                    raise RuntimeError("no keyboard light")
+                self.keyboard.set_manual(args[0])
             elif method == "Preview":
                 self.preview(args[0])
             elif method == "EndPreview":
@@ -1017,6 +1040,8 @@ class Daemon:
                 output.on_sleep()
         else:
             log.info("system resumed")
+            if self.keyboard is not None:
+                self.keyboard.on_resume()
             GLib.timeout_add_seconds(2, self._after_resume)
 
     def _after_resume(self):
@@ -1066,6 +1091,49 @@ class Daemon:
             self.tray.close()
             self.tray = None
 
+    # --- the keyboard light -------------------------------------------------
+
+    def _start_keyboard(self):
+        try:
+            system, session = _Bus(system=True), _Bus(system=False)
+        except Exception as error:
+            log.debug("no keyboard light without the buses: %s", error)
+            return
+        light = KeyboardLight(system, session, dry_run=self.dry_run)
+        monitor = IdleMonitor(session, lambda name, idle: self.keyboard.on_idle(name, idle))
+        self.keyboard = Keyboard(light, monitor, self.scheduler, self.publish)
+        self.keyboard.on_found = self._offer_keyboard_later
+        self.keyboard.start(self.cfg, self.schedule)
+        owners = {}
+
+        def changed(name, owner):
+            # Gio reports each name once at the start: not a change.
+            known = name in owners
+            if owners.get(name) != owner:
+                owners[name] = owner
+                if known:
+                    log.debug("%s %s", name, "appeared" if owner else "vanished")
+                    self.keyboard.desktop_changed()
+        for name in KEYBOARD_NAMES:
+            self._name_watches.append(Gio.bus_watch_name_on_connection(
+                self.session, name, Gio.BusNameWatcherFlags.NONE,
+                lambda c, n, o: changed(n, o), lambda c, n: changed(n, None)))
+
+    def _offer_keyboard_later(self):
+        GLib.timeout_add_seconds(OFFER_DELAY, self._offer_keyboard)
+
+    def _offer_keyboard(self):
+        """A keyboard light was found: ask once whether Luxtide should drive
+        it, unless that was decided or declined for good."""
+        k, cfg = self.keyboard, self.cfg
+        if (self._keyboard_offered or self.dry_run or k is None or not k.present
+                or cfg.keyboard_enabled or not cfg.keyboard_offer or self.config_error):
+            return False
+        self._keyboard_offered = True
+        log.info("offering to drive the keyboard light")
+        self.open_settings("--offer-keyboard")
+        return False
+
     # --- life cycle --------------------------------------------------------
 
     def quit(self, *_):
@@ -1096,6 +1164,7 @@ class Daemon:
         self.tick()
         self._watch_sleep()
         self._watch_desktop()
+        self._start_keyboard()
         self._check_ambient()
         self._watch_config()
         self._sync_tray()
@@ -1111,6 +1180,8 @@ class Daemon:
         self.loop.run()
         for output in self.outputs.values():
             output.close()
+        if self.keyboard is not None:
+            self.keyboard.close()
         if self.tray is not None:
             self.tray.close()
         return self.exit_code

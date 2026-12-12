@@ -95,6 +95,13 @@ class Config:
     backlight_device: str = ""
     backlight_method: str = "auto"     # auto, gnome-shell, mutter, kde, logind, sysfs
     backlight_follow_manual: bool = True
+    # [keyboard]
+    keyboard_enabled: bool = False     # off by day, on at night
+    keyboard_after_sunset: int = 0     # minutes; negative = before
+    keyboard_after_sunrise: int = 0
+    keyboard_idle_off: bool = False    # also off while nobody types
+    keyboard_idle_seconds: int = 30
+    keyboard_offer: bool = True        # offer it when a keyboard light is found
     # [tray]
     tray_enabled: bool = True
     tray_show_level: bool = False
@@ -253,7 +260,7 @@ def parse(text, origin="config.ini"):
     except configparser.Error as error:
         raise ConfigError(f"{origin}: {error}") from None
     for section in ("location", "levels", "schedule", "weather", "ddc",
-                    "backlight", "tray", "legacy"):
+                    "backlight", "keyboard", "tray", "legacy"):
         if not parser.has_section(section):
             parser.add_section(section)
     r = _Reader(parser, origin)
@@ -314,6 +321,16 @@ def parse(text, origin="config.ini"):
                                     METHODS)
     cfg.backlight_follow_manual = r.boolean("backlight", "follow_manual",
                                             cfg.backlight_follow_manual)
+
+    cfg.keyboard_enabled = r.boolean("keyboard", "enabled", cfg.keyboard_enabled)
+    cfg.keyboard_after_sunset = r.integer("keyboard", "after_sunset",
+                                          cfg.keyboard_after_sunset, -180, 180)
+    cfg.keyboard_after_sunrise = r.integer("keyboard", "after_sunrise",
+                                           cfg.keyboard_after_sunrise, -180, 180)
+    cfg.keyboard_idle_off = r.boolean("keyboard", "idle_off", cfg.keyboard_idle_off)
+    cfg.keyboard_idle_seconds = r.integer("keyboard", "idle_seconds",
+                                          cfg.keyboard_idle_seconds, 5, 3600)
+    cfg.keyboard_offer = r.boolean("keyboard", "offer", cfg.keyboard_offer)
 
     cfg.tray_enabled = r.boolean("tray", "enabled", cfg.tray_enabled)
     cfg.tray_show_level = r.boolean("tray", "show_level", cfg.tray_show_level)
@@ -498,6 +515,23 @@ device = {cfg.backlight_device}
 method = {cfg.backlight_method}
 # yes = a change made with the brightness keys holds until the next phase.
 follow_manual = {_num(cfg.backlight_follow_manual)}
+
+[keyboard]
+# The keyboard light of a laptop, where the system can control it (UPower).
+# yes = off by day, on at night at the level last set with the keys; a
+# change made with the keys holds until the next sunrise or sunset.
+enabled = {_num(cfg.keyboard_enabled)}
+# Minutes after sunset when it comes on, and after sunrise when it goes off;
+# negative = before. Inside the polar circles: off through a polar day, on
+# through a polar night.
+after_sunset = {cfg.keyboard_after_sunset}
+after_sunrise = {cfg.keyboard_after_sunrise}
+# yes = also off after idle_seconds without typing or touching the mouse or
+# touchpad, and back on at the first touch.
+idle_off = {_num(cfg.keyboard_idle_off)}
+idle_seconds = {cfg.keyboard_idle_seconds}
+# yes = offer to turn this on when a keyboard light is found.
+offer = {_num(cfg.keyboard_offer)}
 
 [tray]
 enabled = {_num(cfg.tray_enabled)}

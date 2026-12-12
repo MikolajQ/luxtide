@@ -35,7 +35,7 @@ UNIT = luxtide.service
 LEGACY = ddc-sun-dimmer
 LEGACY_AUTOSTART = $(USER_AUTOSTART)/io.github.DdcSunDimmer.desktop
 
-.PHONY: test test-shell install install-user uninstall-user remove-legacy-user
+.PHONY: test test-shell test-keyboard install install-user uninstall-user remove-legacy-user
 
 test:
 	python3 -m unittest discover -s tests
@@ -43,6 +43,10 @@ test:
 # The daemon against a stand-in for GNOME Shell's brightness, on a private bus.
 test-shell:
 	dbus-run-session -- python3 tools/shell-test/run.py $(HERE)
+
+test-keyboard:
+	dbus-run-session -- python3 tools/keyboard-test/run.py $(HERE) gnome
+	dbus-run-session -- python3 tools/keyboard-test/run.py $(HERE) kde
 
 # Named like what they become: systemd warns about a unit linked under a
 # different name.

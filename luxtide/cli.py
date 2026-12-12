@@ -155,8 +155,32 @@ def print_status(s, running):
         print(f"  display   {o['label']}: {applied}{state}{extra}  [{o['method']}]")
         if o.get("note"):
             print(f"            {o['note']}")
+    line = keyboard_line(s)
+    if line:
+        print(f"  keyboard  {line}")
     if not running:
         print("  daemon    NOT RUNNING (start it: luxtide autostart)")
+
+
+def keyboard_line(s):
+    """The keyboard light in one line, or "" when there is nothing to say."""
+    if not s.get("kbd_present") or not s.get("kbd_enabled"):
+        return ""
+    level, maximum = s.get("kbd_level", -1), s.get("kbd_max", 0)
+    shown = "off" if level == 0 else f"{level} of {maximum}" if level > 0 else "unknown"
+    mode = s.get("kbd_mode")
+    if mode == "manual":
+        text = f"{shown} (set with the keys) until {clock(s.get('kbd_until'))}"
+    elif mode == "idle":
+        text = f"{shown} (nobody typing)"
+    else:
+        what = "comes on" if mode == "day" else "goes off"
+        text = f"{shown} ({mode})"
+        if s.get("kbd_next"):
+            text += f", {what} at {clock(s['kbd_next'])}"
+    via = {"gnome": "GNOME", "upower": "UPower"}.get(s.get("kbd_method"), "")
+    idle = {"mutter": "GNOME", "wayland": "Wayland"}.get(s.get("kbd_idle"), "none")
+    return f"{text}  [{via}, idle times: {idle}]" if via else text
 
 
 def cmd_status(args):
@@ -292,6 +316,28 @@ def cmd_resume(args):
     def act(client):
         client.resume()
         print(f"back to the schedule: {client.status()['level']} %")
+        return 0
+    return with_daemon(act)
+
+
+def cmd_keyboard(args):
+    from .keyboard import AUTO, ON
+    what = args.what
+    if what == "auto":
+        level = AUTO
+    elif what == "on":
+        level = ON
+    elif what == "off":
+        level = 0
+    elif what.isdigit():
+        level = int(what)
+    else:
+        print(f"not understood: {what} (expected on, off, auto or a level)", file=sys.stderr)
+        return 1
+
+    def act(client):
+        client.set_keyboard(level)
+        print(f"keyboard  {keyboard_line(client.status()) or 'not controlled'}")
         return 0
     return with_daemon(act)
 
@@ -548,6 +594,11 @@ def build_parser():
 
     p = sub.add_parser("resume", help="back to the schedule")
     p.set_defaults(func=cmd_resume)
+
+    p = sub.add_parser("keyboard", help="keyboard light: on, off or LEVEL until the next "
+                       "sunrise or sunset, or auto")
+    p.add_argument("what", metavar="on|off|auto|LEVEL")
+    p.set_defaults(func=cmd_keyboard)
 
     p = sub.add_parser("contrast", help="set DDC contrast once (never scheduled)")
     p.add_argument("value", type=int)
