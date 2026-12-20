@@ -6,6 +6,7 @@ import time
 import unittest
 
 import helpers  # noqa: F401
+from gi.repository import GLib
 from luxtide import cli, policy, tray
 
 
@@ -159,6 +160,102 @@ class ExtensionClient:
             rows.append((p.get("label", ""), child))
             rows += self.shown(child)
         return rows
+
+
+class SfwbarClient:
+    """The menu of sfwbar 1.0_beta17 (src/snimenu.c, src/gui/menuitem.c).
+
+    It reads nothing but the layout, and only a newer one. Rows it knows get
+    the new label and, by mistake, sfwbar's logo; others are inserted by id.
+    "visible" is ignored, what follows "%" in a label names an icon, and a
+    mark is drawn once, when the row is created.
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.revision = 0
+        self.rows = {}
+        self.apply(True, [], [])
+
+    def apply(self, reshaped, _updated, _removed):
+        if reshaped and self.model.revision > self.revision:
+            self.revision = self.model.revision
+            tree = GLib.Variant("(ia{sv}av)", tray.layout(
+                self.model.root, -1, plain=self.model.plain)).unpack()
+            self.rows = self.parse(tree[2], self.rows)
+
+    def parse(self, nodes, known):
+        rows = {}
+        for item_id, props, children in nodes:
+            old = known.get(item_id, {"mark": props.get("toggle-state"), "rows": {}})
+            label, _, icon = props.get("label", "").partition("%")
+            if item_id in known:
+                icon = "logo"
+            rows[item_id] = {"label": label, "icon": icon, "mark": old["mark"],
+                             "separator": props.get("type") == "separator",
+                             "toggle": props.get("toggle-type"),
+                             "rows": self.parse(children, old["rows"])}
+        return dict(sorted(rows.items()))
+
+    def walk(self, rows=None):
+        for item_id, row in (self.rows if rows is None else rows).items():
+            if not row["separator"]:
+                yield item_id, row
+            yield from self.walk(row["rows"])
+
+    def shown(self):
+        return [row["label"] for _, row in self.walk()]
+
+
+class PlainMenu(unittest.TestCase):
+    """What sfwbar shows is what the menu says."""
+
+    def check(self, model, client, status, prefs=None):
+        root = tray.build_menu(status, Recorder(), prefs or {})
+        client.apply(*model.update(root))
+        self.assertEqual(client.shown(),
+                         [label.replace("%", tray.PERCENT) for label in labels(root)])
+        for item_id, row in client.walk():
+            self.assertEqual(row["icon"], "")
+            self.assertNotEqual(row["toggle"], "radio")
+            if row["toggle"]:
+                self.assertEqual(row["mark"], int(model.items[item_id].checked))
+
+    def start(self, status):
+        model = tray.MenuModel(plain=True)
+        model.update(tray.build_menu(status, Recorder(), {}))
+        return model, SfwbarClient(model)
+
+    def test_every_state(self):
+        states = TrayMenuUpdates.STATES
+        for first in states:
+            model, client = self.start(first)
+            for status in states + states[::-1]:
+                with self.subTest(first=first, status=status):
+                    self.check(model, client, status)
+
+    def test_pause_lengths_changed_in_the_settings(self):
+        model, client = self.start(STATUS)
+        self.check(model, client, dict(STATUS, pause_presets=[5, 15, 45]))
+        self.check(model, client, STATUS, {"last_pause_minutes": 45})
+
+    def test_check_mark_follows_the_setting(self):
+        model, client = self.start(STATUS)
+        self.check(model, client, dict(STATUS, autostart=True))
+        self.check(model, client, dict(STATUS, autostart=False))
+
+    def test_quiet_when_nothing_changed(self):
+        model, _ = self.start(STATUS)
+        revision = model.revision
+        self.assertEqual(model.update(tray.build_menu(STATUS, Recorder(), {})), (False, [], []))
+        self.assertEqual(model.revision, revision)
+
+    def test_clicks_on_an_old_menu_do_not_hit_another_entry(self):
+        model, client = self.start(STATUS)
+        before = {item_id: row["label"] for item_id, row in client.walk()}
+        self.check(model, client, dict(STATUS, pause_presets=[5, 15, 45], autostart=True))
+        for item_id, label in before.items():
+            self.assertNotIn(item_id, model.items)
 
 
 class TrayMenuUpdates(unittest.TestCase):

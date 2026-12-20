@@ -24,6 +24,18 @@ MENU_PATH = "/MenuBar"
 LEVEL_PRESETS = (100, 75, 50, 25, 10, 1)
 EXTEND_MINUTES = 15
 
+# Tray hosts, by process name, that get the menu in its plainest form. sfwbar
+# up to 1.0_beta17 shows hidden entries as empty rows, takes "%" in a label
+# for the start of an icon name, sorts entries by id and never sets a radio
+# mark. It waits for a misspelt ItemsPropertiesUpdated, so that only a new
+# layout reaches it, and an entry it then updates gets sfwbar's own logo for
+# an icon and keeps its old check mark. Its repository has the fixes, not yet
+# released; the plain menu suits the fixed one as well.
+PLAIN_HOSTS = ("sfwbar",)
+# Superscript zero, fraction slash, subscript zero: reads as a percent sign
+# and is in ordinary Latin fonts, which the full-width sign is not.
+PERCENT = "\u2070\u2044\u2080"
+
 ITEM_XML = """
 <node>
   <interface name="org.kde.StatusNotifierItem">
@@ -256,13 +268,17 @@ class Item:
         self.children = children or []
         self.icon = icon
 
-    def properties(self):
+    def properties(self, plain=False):
+        """The dbusmenu properties; `plain` for PLAIN_HOSTS."""
         if self.separator:
             props = {"type": GLib.Variant("s", "separator")}
         else:
-            props = {"label": GLib.Variant("s", self.label.replace("_", "__")),
+            label = self.label.replace("_", "__")
+            if plain:
+                label = label.replace("%", PERCENT)
+            props = {"label": GLib.Variant("s", label),
                      "enabled": GLib.Variant("b", self.enabled)}
-            if self.toggle:
+            if self.toggle and not (plain and self.toggle == "radio"):
                 props["toggle-type"] = GLib.Variant("s", self.toggle)
                 props["toggle-state"] = GLib.Variant("i", 1 if self.checked else 0)
             if self.children:
@@ -370,9 +386,14 @@ class MenuModel:
     such, and LayoutUpdated is reserved for a change of shape. That signal
     also rebuilds every open submenu in that extension, collapsing it under
     the pointer, which is a second reason to send it rarely.
+
+    A plain menu (PLAIN_HOSTS) is the other way round: its host learns of
+    changes from the layout alone and spoils the entries it updates, so any
+    change publishes a new layout in which every id is new.
     """
 
-    def __init__(self):
+    def __init__(self, plain=False):
+        self.plain = plain
         self.root = Item()
         self.items = {0: self.root}
         self.revision = 1
@@ -400,6 +421,11 @@ class MenuModel:
         walk(root, ())
         return table
 
+    def renumber(self, root):
+        """Give every item an id never used before; returns {id: Item}."""
+        self._ids = {(): 0}
+        return self.number(root)
+
     @staticmethod
     def shape(table):
         return {i: tuple(child.id for child in item.children) for i, item in table.items()}
@@ -415,7 +441,7 @@ class MenuModel:
             old = self.items.get(item_id)
             if item_id == 0 or old is None:
                 continue
-            new_props, old_props = item.properties(), old.properties()
+            new_props, old_props = item.properties(self.plain), old.properties(self.plain)
             changed = {k: v for k, v in new_props.items()
                        if k not in old_props or not same_value(old_props[k], v)}
             gone = [k for k in old_props if k not in new_props]
@@ -423,6 +449,9 @@ class MenuModel:
                 updated.append((item_id, changed))
             if gone:
                 removed.append((item_id, gone))
+        if self.plain and (reshaped or updated or removed):
+            table = self.renumber(root)
+            reshaped, updated, removed = True, [], []
         self.root, self.items = root, table
         if reshaped:
             self.revision += 1
@@ -434,16 +463,16 @@ def number_items(root):
     return MenuModel().number(root)
 
 
-def layout(item, depth, names=()):
-    props = item.properties()
+def layout(item, depth, names=(), plain=False):
+    props = item.properties(plain)
     if item.id == 0:
         props = {"children-display": GLib.Variant("s", "submenu")}
     if names:
         props = {k: v for k, v in props.items() if k in names}
     children = []
     if depth != 0:
-        children = [GLib.Variant("(ia{sv}av)", layout(child, depth - 1, names))
-                    for child in item.children]
+        children = [GLib.Variant("(ia{sv}av)", layout(child, depth - 1, names, plain))
+                    for child in item.children if child.visible or not plain]
     return item.id, props, children
 
 
@@ -540,6 +569,7 @@ class Tray:
             self._host = host
             log.debug("tray host: %s", host or "unknown")
             self._watch_colours(trayicon.watched_files(host))
+            self._fit_menu(host)
             if self.status:
                 self.update(self.status)
 
@@ -613,6 +643,16 @@ class Tray:
                 continue
             monitor.connect("changed", self._colours_changed)
             self._monitors.append(monitor)
+
+    def _fit_menu(self, host):
+        """Publish the menu in the form this host can show."""
+        plain = host.startswith(PLAIN_HOSTS)
+        if plain != self.menu.plain:
+            # The new host has read nothing yet; a later revision all the
+            # same, for one that took over from another.
+            revision = self.menu.revision + 1
+            self.menu = MenuModel(plain)
+            self.menu.revision = revision
 
     def _colours_changed(self, *_args):
         if self._recolour_source:
@@ -726,15 +766,16 @@ class Tray:
         if method == "GetLayout":
             parent, depth, names = args
             item = self.menu.items.get(parent, self.menu.root)
+            tree = layout(item, depth, tuple(names), self.menu.plain)
             invocation.return_value(GLib.Variant(
-                "(u(ia{sv}av))", (self.menu.revision, layout(item, depth, tuple(names)))))
+                "(u(ia{sv}av))", (self.menu.revision, tree)))
         elif method == "GetGroupProperties":
             ids, names = args
             items = self.menu.items
             chosen = [items[i] for i in ids if i in items] if ids else list(items.values())
             result = []
             for item in chosen:
-                props = item.properties() if item.id else \
+                props = item.properties(self.menu.plain) if item.id else \
                     {"children-display": GLib.Variant("s", "submenu")}
                 if names:
                     props = {k: v for k, v in props.items() if k in names}
@@ -743,7 +784,7 @@ class Tray:
         elif method == "GetProperty":
             item_id, name = args
             item = self.menu.items.get(item_id)
-            props = item.properties() if item is not None else {}
+            props = item.properties(self.menu.plain) if item is not None else {}
             if name in props:
                 invocation.return_value(GLib.Variant("(v)", (props[name],)))
             else:
