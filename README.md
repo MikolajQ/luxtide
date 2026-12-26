@@ -402,6 +402,10 @@ by timing:
   desktop's too. Luxtide puts its own level back.
 - The firmware's own key, which the kernel reports as `brightness_hw_changed`,
   is always yours.
+- So is a write to the LED's `brightness` file in sysfs past UPower, even while
+  you are away: desktops do not do that, but `brightnessctl` does, and so does a
+  helper that passes on a key only the firmware sees. Only in the first seconds
+  after wake-up, or after the light itself appears, is it put back.
 
 ## Why so many writes?
 

@@ -46,6 +46,7 @@ sys.path.insert(0, str(repo))
 sys.path.insert(0, str(repo / "tests"))
 from gi.repository import Gio, GLib  # noqa: E402
 from luxtide import displays, keyboard  # noqa: E402
+from luxtide.backends import keyboard as keyboard_backend  # noqa: E402
 from luxtide.daemon import Daemon  # noqa: E402
 
 keyboard.START_WINDOW = 3.0
@@ -58,7 +59,13 @@ if mode == "kde":
     from test_idle import Compositor
     compositor = Compositor(str(tmp / "run" / "wayland-0"))
 
-fake = subprocess.Popen([sys.executable, str(here / "fake_desktop.py"), mode, "3", "2"])
+led = tmp / "leds" / "test::kbd_backlight" / "brightness"
+led.parent.mkdir(parents=True)
+led.write_text("2")
+keyboard_backend.LEDS = str(tmp / "leds")
+
+fake = subprocess.Popen([sys.executable, str(here / "fake_desktop.py"), mode, "3", "2",
+                         str(led)])
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 deadline = time.monotonic() + 5
 while time.monotonic() < deadline:
@@ -101,6 +108,11 @@ def hardware(value):
 
 def desktop(value):
     control("Desktop", value, signature="(i)")
+
+
+def helper(value):
+    """A key only the firmware sees, passed on by writing the LED's file."""
+    led.write_text(str(value))
 
 
 def expect(what, value, wanted):
@@ -195,7 +207,13 @@ steps = [
     (15.5, lambda: expect("luxtide keyboard auto", level(), 0)),
     (15.5, lambda: expect("follows the sun", status("kbd_mode"), "day")),
     (15.5, lambda: expect("the command line succeeded", started[-1].poll(), 0)),
-    (16.0, daemon.quit),
+    # A helper's key, with nobody typing: no signal from UPower.
+    (16.0, lambda: away(5)),
+    (16.2, lambda: helper(2)),
+    (17.0, lambda: expect("a helper's key while away", status("kbd_mode"), "manual")),
+    (17.2, lambda: back(5)),
+    (19.2, lambda: expect("holds after the return", level(), 2)),
+    (19.5, daemon.quit),
 ]
 if mode == "gnome":
     # gsd-power keeps its own copy of the level and restores that after idle
@@ -203,7 +221,7 @@ if mode == "gnome":
     # would light the keyboard by day.
     steps[-1:] = [
         (15.5, lambda: expect("gsd-power's own copy followed", gsd_brightness(), 0)),
-        (16.0, daemon.quit),
+        (19.5, daemon.quit),
     ]
 for at, step in steps:
     GLib.timeout_add(int(at * 1000), lambda s=step: (s(), False)[1])

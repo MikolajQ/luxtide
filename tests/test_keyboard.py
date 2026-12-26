@@ -133,7 +133,7 @@ class FakeLight:
 
     def change(self, level, source="external", via="upower"):
         """Somebody else set the light."""
-        if via == "upower":
+        if via != "gnome":
             self.hw = level
         self.handler(Change(level, source, via))
 
@@ -414,6 +414,67 @@ class Controller(unittest.TestCase):
         self.scheduler.advance(1)
         self.assertEqual(k.night_level(), 1)
 
+    def helper_key(self, level):
+        """A write to the LED's file; UPower does not report it."""
+        self.light.change(level, source="file", via="sysfs")
+        self.scheduler.advance(1)
+
+    def test_helper_key_counts_while_away(self):
+        for away in (False, True):
+            with self.subTest(away=away):
+                k = self.make(self.EVENING, extra="idle_off = yes\n", start_window=False)
+                k.set_manual(keyboard.AUTO)
+                k.on_idle(PRESENCE, away)
+                self.helper_key(0)
+                self.assertEqual(k.hold.level, 0)
+                k.on_idle(IDLE_OFF, True)
+                k.on_idle(IDLE_OFF, False)
+                k.on_idle(PRESENCE, False)
+                self.scheduler.advance(3)
+                self.assertEqual(self.light.hw, 0)
+
+    def test_helper_key_right_after_a_return(self):
+        k = self.make(self.EVENING, extra="idle_off = yes\n", start_window=False)
+        k.on_idle(PRESENCE, True)
+        k.on_idle(IDLE_OFF, True)
+        k.on_idle(IDLE_OFF, False)
+        k.on_idle(PRESENCE, False)
+        self.helper_key(0)
+        self.scheduler.advance(3)
+        self.assertEqual((k.hold.level, self.light.hw), (0, 0))
+
+    def test_helper_key_lights_the_keyboard_while_idle(self):
+        k = self.make(self.EVENING, extra="idle_off = yes\n", start_window=False)
+        self.helper_key(0)                                   # off for the night
+        k.on_idle(PRESENCE, True)
+        k.on_idle(IDLE_OFF, True)
+        self.helper_key(3)                                   # and on again, in the dark
+        k.update()
+        self.assertEqual(self.light.hw, 3)
+        k.on_idle(IDLE_OFF, False)
+        k.on_idle(PRESENCE, False)
+        self.scheduler.advance(3)
+        self.assertEqual(self.light.hw, 3)
+        self.assertIsNone(k.hold)
+
+    def test_desktops_write_reaches_the_file_too(self):
+        k = self.make(self.EVENING, start_window=False)
+        k.on_idle(PRESENCE, True)
+        self.light.change(0, source="file", via="sysfs")     # UPower's own write
+        self.light.change(0)                                 # and its signal
+        self.scheduler.advance(1)
+        self.assertIsNone(k.hold)
+
+    def test_light_that_comes_back_is_not_the_user(self):
+        k = self.make(start_window=False)
+        self.light.maximum = 0
+        k.on_power("devices")
+        self.light.maximum = 3
+        k.on_power("devices")
+        self.helper_key(3)                                   # its driver starts up
+        self.assertIsNone(k.hold)
+        self.assertEqual(self.light.hw, 0)
+
     def test_gnome_names_the_users_changes(self):
         k = self.make(start_window=False, method="gnome")
         self.light.change(2)                                 # its idle dimming: not the user
@@ -575,6 +636,34 @@ class LightBackend(unittest.TestCase):
         light.probe()
         self.assertEqual(light.write(2), 2)
         self.assertEqual(system.calls[-1], ("SetBrightness", (2,)))
+
+    def test_file_watch(self):
+        from gi.repository import GLib
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(backend, "LEDS", root):
+            led = pathlib.Path(root, "test::kbd_backlight", "brightness")
+            led.parent.mkdir()
+            led.write_text("0\n")
+            light = backend.KeyboardLight(self.Bus(), None)
+            light.probe()
+            seen = []
+            light.watch(seen.append)
+            context = GLib.MainContext.default()
+
+            def write(level, wanted):
+                led.write_text(f"{level}\n")
+                end = time.monotonic() + 3
+                while len(seen) < wanted and time.monotonic() < end:
+                    context.iteration(False)
+                    time.sleep(0.005)
+            write(2, 1)
+            self.assertEqual(seen, [backend.Change(2, "file", "sysfs")])
+            light.probe()                                    # still watched, once
+            write(1, 2)
+            self.assertEqual([c.level for c in seen], [2, 1])
+            light.unwatch()
+            write(3, 2)
+            context.iteration(False)
+            self.assertEqual(len(seen), 2)
 
     def test_no_upower(self):
         light = backend.KeyboardLight(self.Bus(fail={"GetMaxBrightness"}), None)

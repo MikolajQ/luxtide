@@ -17,6 +17,9 @@ rarely say who did it, so a change is judged by when it came:
 
 On GNOME the settings daemon names its sources, so the user's own changes
 are recognised whenever they come, and everything else is its automation.
+Desktops go through UPower, so a write to the LED's file that UPower does not
+report is the user's as well, whenever it comes: brightnessctl, or a helper
+passing on a key that only the firmware sees.
 A change that matches what we just wrote is our own echo.
 """
 
@@ -149,6 +152,7 @@ class Keyboard:
         self.idle_now = False            # no input for idle_seconds
         self.touched = False             # the light changed while the user was away
         self.expect_until = 0.0          # changes before this are the desktop's
+        self.settling_until = 0.0        # before this, writes to the LED's file are nobody's
         self._own = None                 # (level, deadline): our last write, echoing back
         self._evidence = set()
         self._judge_timer = None
@@ -185,6 +189,8 @@ class Keyboard:
                 if self.firmware_off:
                     log.info("the keyboard turns its light off itself after %d s",
                              self.firmware_off)
+                if self._started:        # back again: its driver is setting it up
+                    self._expect(RESUME_WINDOW, settling=True)
                 if not before and self.on_found is not None:
                     self.on_found()
             elif before:
@@ -308,7 +314,7 @@ class Keyboard:
             return
         own = (self._own is not None and change.level == self._own[0]
                and self.monotonic() < self._own[1])
-        if change.via == "upower":
+        if change.via != "gnome":
             if change.level is not None:
                 self.level = change.level
         elif change.source not in GNOME_USER_SOURCES and change.source != "internal":
@@ -319,6 +325,7 @@ class Keyboard:
             self._evidence.add("internal")
         elif change.via == "gnome":
             self._evidence.add("user")
+        self._evidence.add(change.via)
         if self._judge_timer is not None:
             self.scheduler.cancel(self._judge_timer)
         self._judge_timer = self.scheduler.timeout(SETTLE, self._judge)
@@ -344,6 +351,8 @@ class Keyboard:
     def _is_user(self, evidence):
         if "user" in evidence:
             return True                  # gsd-power named the keys or its slider
+        if "sysfs" in evidence and "upower" not in evidence:
+            return self.monotonic() >= self.settling_until
         if self.away or self.monotonic() < self.expect_until:
             return False
         if "internal" in evidence:
@@ -365,7 +374,9 @@ class Keyboard:
             self.hold = Hold(level, self._until(now))
             what = time.strftime("until %H:%M", time.localtime(self.hold.until))
         self._save_hold()
-        self.target = level
+        # While idle that is still 0: a light turned on then stays on, and
+        # the first touch finds it as wanted.
+        self.target = self.wanted(now)
         log.info("keyboard light set to %d of %d by the user, %s", level, self.maximum, what)
         self.publish()
 
@@ -407,7 +418,7 @@ class Keyboard:
 
     def on_resume(self):
         if self.present:
-            self._expect(RESUME_WINDOW, checks=(2.0, RESUME_WINDOW))
+            self._expect(RESUME_WINDOW, checks=(2.0, RESUME_WINDOW), settling=True)
 
     def on_power(self, what):
         if what == "power":
@@ -419,10 +430,13 @@ class Keyboard:
             self._set_timeouts()
             self.update()
 
-    def _expect(self, seconds, checks=None):
+    def _expect(self, seconds, checks=None, settling=False):
         """Changes in the next `seconds` are the desktop's; afterwards make
-        sure the light shows what we want."""
+        sure the light shows what we want. `settling`: the light itself is
+        starting up, so even writes to its file are not the user's."""
         self.expect_until = max(self.expect_until, self.monotonic() + seconds)
+        if settling:
+            self.settling_until = max(self.settling_until, self.monotonic() + seconds)
         for delay in checks or (seconds,):
             self.scheduler.timeout(delay, self._check)
 

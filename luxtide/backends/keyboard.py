@@ -3,7 +3,9 @@
 UPower owns the keyboard backlight (org.freedesktop.UPower.KbdBacklight on
 the system bus, no root needed) and reports every change with its source:
 "internal" for the firmware's own hotkey, "external" for anyone calling
-SetBrightness.
+SetBrightness. A program that writes the LED's file in sysfs itself goes
+unreported: UPower notes the level and sends no signal. So the file is
+watched as well.
 
 GNOME's settings daemon keeps its own idea of the level and ignores
 "external" changes, taking them for its own. Written past it, the level
@@ -44,9 +46,10 @@ LEDS = "/sys/class/leds"
 UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
-def led_dir(native_path="", root=LEDS):
+def led_dir(native_path="", root=None):
     """The keyboard light's directory in sysfs: the one UPower names, else
     the first one, as UPower itself picks it."""
+    root = root or LEDS
     if native_path:
         path = native_path if os.path.isabs(native_path) else os.path.join(root, native_path)
         if os.path.isdir(path):
@@ -86,8 +89,8 @@ def gnome_raw(percent, maximum):
 class Change:
     """The keyboard light changed."""
     level: int | None          # raw level now, when the signal says
-    source: str                # "internal", "external", or gsd-power's source
-    via: str                   # "upower" or "gnome"
+    source: str                # "internal", "external", "file", or gsd-power's source
+    via: str                   # "upower", "gnome" or "sysfs"
 
 
 class KeyboardLight:
@@ -104,6 +107,8 @@ class KeyboardLight:
         self.firmware_off = 0            # seconds; see firmware_timeout()
         self._dry_level = None
         self._unsubscribe = []
+        self._handler = None
+        self._monitor = None
 
     def probe(self):
         """The highest level, 0 when there is no keyboard light."""
@@ -113,8 +118,10 @@ class KeyboardLight:
         except Exception as error:
             log.debug("no keyboard light from UPower: %s", error)
             self.maximum = 0
-        self.firmware_off = firmware_timeout(led_dir(self._native_path())) \
-            if self.maximum > 0 else 0
+        path = led_dir(self._native_path()) if self.maximum > 0 else None
+        self.firmware_off = firmware_timeout(path)
+        if self._handler is not None:
+            self._watch_file(path)       # the light may be a new one
         return max(0, self.maximum)
 
     def _native_path(self):
@@ -166,6 +173,9 @@ class KeyboardLight:
     def watch(self, handler):
         """handler(Change) for every change, from both UPower and GNOME."""
         self.unwatch()
+        self._handler = handler
+        if self.maximum > 0:
+            self._watch_file(led_dir(self._native_path()))
 
         def upower(args):
             value, source = args
@@ -181,6 +191,33 @@ class KeyboardLight:
         if self.session is not None:
             self._unsubscribe.append(self.session.subscribe(
                 GSD, GSD_KEYBOARD, "BrightnessChanged", GSD_PATH, gnome))
+
+    def _watch_file(self, path):
+        """Report writes to the LED's own file; None stops. Those that go
+        through UPower show up here too, just before UPower's signal."""
+        if self._monitor is not None:
+            self._monitor.cancel()
+            self._monitor = None
+        if path is None:
+            return
+        from gi.repository import Gio
+        file = pathlib.Path(path, "brightness")
+
+        def changed(monitor, _file, _other, event):
+            if event != Gio.FileMonitorEvent.CHANGES_DONE_HINT or monitor.is_cancelled():
+                return
+            try:
+                level = int(file.read_text())
+            except (OSError, ValueError):
+                return                   # the light is going away
+            self._handler(Change(level, "file", "sysfs"))
+
+        try:
+            self._monitor = Gio.File.new_for_path(str(file)).monitor_file(
+                Gio.FileMonitorFlags.NONE, None)
+            self._monitor.connect("changed", changed)
+        except Exception as error:
+            log.debug("cannot watch %s: %s", file, error)
 
     def watch_power(self, handler):
         """handler() when the computer goes on or off mains power, and
@@ -208,6 +245,8 @@ class KeyboardLight:
             except Exception:
                 pass
         self._unsubscribe = []
+        self._handler = None
+        self._watch_file(None)
 
 
 def _variant(signature, value):

@@ -2,7 +2,10 @@
 Mutter's idle monitor, on one bus (the test points the system bus at the
 session bus).
 
-    python3 fake_desktop.py gnome|kde MAXIMUM LEVEL
+    python3 fake_desktop.py gnome|kde MAXIMUM LEVEL BRIGHTNESS_FILE
+
+Like the real one, UPower writes the LED's file before it sends its signals,
+and says nothing when somebody else writes it.
 
 gsd-power is modelled on gsd-power-manager.c: it keeps its own copy of the
 level, ignores UPower's "external" changes (taking them for its own), and
@@ -21,6 +24,7 @@ import sys
 from gi.repository import Gio, GLib
 
 mode, maximum, level = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+led = sys.argv[4]
 state = {"level": level, "gsd_now": level, "gsd_old": -1, "watches": {}, "next": 0,
          "writes": [], "on_battery": False}
 
@@ -89,6 +93,8 @@ def upower_set(value, source, who):
     value = max(0, min(maximum, value))
     state["level"] = value
     state["writes"].append((value, who))
+    with open(led, "w") as file:
+        file.write(str(value))
     emit(KBD, "org.freedesktop.UPower.KbdBacklight", "BrightnessChanged", "(i)", (value,))
     emit(KBD, "org.freedesktop.UPower.KbdBacklight", "BrightnessChangedWithSource", "(is)",
          (value, source))
@@ -128,6 +134,8 @@ def gsd_key(name):
 def method_call(connection, sender, path, interface, method, params, invocation):
     args = params.unpack()
     reply = None
+    with open(led) as file:
+        state["level"] = int(file.read())
     if method == "GetBrightness":
         reply = GLib.Variant("(i)", (state["level"],))
     elif method == "GetMaxBrightness":
