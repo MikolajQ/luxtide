@@ -85,8 +85,8 @@ class Config:
     twilight_elevation: float = 0.0
     day_elevation: float = 6.0
     # [weather]
-    weather_enabled: bool = False
-    weather_strength: int = 40         # % less light at 100 % cloud cover
+    weather_enabled: bool = True
+    weather_strength: int = 70         # % less light at 100 % cloud cover
     weather_refresh_minutes: int = 60
     weather_max_age_hours: int = 12
     # [ddc]

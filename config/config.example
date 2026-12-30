@@ -50,10 +50,10 @@ day_elevation = 6
 [weather]
 # Dim on cloudy days. The forecast comes from open-meteo.com, which receives
 # your location rounded to 0.01 degree (about 1 km).
-enabled = no
+enabled = yes
 # Percent less brightness at 100 % cloud cover. Thinner cloud dims
 # proportionally less, and the effect fades out towards night.
-strength = 40
+strength = 70
 refresh_minutes = 60
 # Ignore a forecast that could not be refreshed for this long.
 max_age_hours = 12

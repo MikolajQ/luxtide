@@ -5,7 +5,7 @@
 Jasność ekranu, która podąża za słońcem, dla Linuksa. Luxtide przygasza
 ekrany o zmierzchu i rozjaśnia je o świcie: monitory zewnętrzne przez DDC/CI,
 ekrany laptopów przez ich podświetlenie, a jeśli masz jedno i drugie, to oba
-naraz. W pochmurne dni może dodatkowo trochę przyciemnić, a gdy sam ustawisz
+naraz. W pochmurne dni dodatkowo przyciemnia, a gdy sam ustawisz
 jasność, nie wchodzi ci w drogę.
 
 <picture>
@@ -19,7 +19,7 @@ jasność, nie wchodzi ci w drogę.
 |---|---|
 | **Według słońca** | Przejścia wokół wschodu i zachodu albo jasność zależna od wysokości słońca. Ten drugi tryb sam dopasowuje się do pory roku i działa nawet za kołem podbiegunowym. Położenie słońca liczone jest lokalnie. |
 | **Równo dla oka** | Przejścia mają kształt dobrany pod wzrok, nie pod sprzęt: domyślnie krzywa geometryczna, więc zmierzch nie trzyma pełnej jasności przez godzinę, by potem nagle zgasnąć. |
-| **Pogoda** | Opcjonalnie: do 40 % mniej światła przy pełnym zachmurzeniu (do ustawienia), z prognozy [Open-Meteo](https://open-meteo.com). Ku nocy efekt wygasa. |
+| **Pogoda** | Do 70 % mniej światła przy pełnym zachmurzeniu (do ustawienia, można wyłączyć), z prognozy [Open-Meteo](https://open-meteo.com). Ku nocy efekt wygasa. |
 | **Monitory i laptopy** | Monitory zewnętrzne przez DDC/CI (`ddcutil`); ekrany laptopów przez GNOME, KDE Plasma albo logind, więc suwak i klawisze pulpitu dalej działają. Bez roota. |
 | **Podświetlenie klawiatury** | Za dnia wyłączone, w nocy (albo w wybranych godzinach) włączone na ostatnio wybranym poziomie, opcjonalnie gaśnie, gdy nie piszesz. Współpracuje z tym, co z podświetleniem robią GNOME i Plasma. |
 | **Decydujesz ty** | Ręcznie ustawiony poziom obowiązuje do następnej fazy dnia. Pauza na dowolny czas albo do wybranej godziny. W GNOME i Plasmie klawisze jasności zmieniają ją własnym, drobniejszym krokiem Luxtide. |
@@ -217,7 +217,8 @@ wpisaną nazwę do Open-Meteo, a mapa pobiera kafelki z openstreetmap.org.
 
 ## Pogoda
 
-Przy `[weather] enabled = yes` poziom z harmonogramu jest mnożony przez
+Przy `[weather] enabled = yes` (domyślnie) poziom z harmonogramu jest
+mnożony przez
 
     1 − siła × zachmurzenie × dzienność
 

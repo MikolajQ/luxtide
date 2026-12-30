@@ -5,7 +5,7 @@
 Screen brightness that follows the sun, for Linux. Luxtide dims your
 displays through dusk and brightens them through dawn: external monitors
 over DDC/CI, laptop panels through their backlight, both at once if you have
-both. It can take a little light off on cloudy days, and it steps aside
+both. It takes some light off on cloudy days, and it steps aside
 whenever you set the brightness yourself.
 
 <picture>
@@ -19,7 +19,7 @@ whenever you set the brightness yourself.
 |---|---|
 | **Follows the sun** | Ramps around sunrise and sunset, or brightness as a function of the sun's elevation, which adapts to the season by itself and works inside the polar circles. Sun positions are computed locally. |
 | **Looks even** | Ramps are shaped for the eye, not for the hardware: a geometric curve by default, so dusk does not sit bright for an hour and then collapse. |
-| **Weather** | Optional: up to 40 % less light under full overcast (adjustable), from an [Open-Meteo](https://open-meteo.com) forecast. Fades out towards night. |
+| **Weather** | Up to 70 % less light under full overcast (adjustable, can be turned off), from an [Open-Meteo](https://open-meteo.com) forecast. Fades out towards night. |
 | **Monitors and laptops** | External monitors over DDC/CI with `ddcutil`; laptop panels through GNOME, KDE Plasma or logind, so the desktop's slider and keys keep working. No root. |
 | **Keyboard light** | Off by day, on at night (or at hours you set) at the level you last chose, optionally off while you are not typing. Works alongside GNOME's and Plasma's own handling of the light. |
 | **You stay in charge** | A level you set holds until the next phase. Pause for any time or until a time of day. On GNOME and Plasma the brightness keys move in Luxtide's own, finer steps. |
@@ -265,7 +265,8 @@ location repeats the location service lookup at every network change.
 
 ## Weather
 
-With `[weather] enabled = yes`, the scheduled level is multiplied by
+With `[weather] enabled = yes` (the default), the scheduled level is
+multiplied by
 
     1 − strength × cloud cover × daylight
 
