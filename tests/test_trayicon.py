@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+import unittest.mock
 import pathlib
 from unittest import mock
 
@@ -210,8 +211,28 @@ class LevelDisplay(unittest.TestCase):
     STATUS = {"level": 54, "mode": "auto", "phase": "day", "show_level": True}
 
     def test_off(self):
-        item = bare_tray(dict(self.STATUS, show_level=False), "kded6")
-        self.assertEqual(item._level_display(), ("", []))
+        for host in ("gnome-shell", "xfce4-panel", "waybar", "", None):
+            item = bare_tray(dict(self.STATUS, show_level=False), host)
+            self.assertEqual(item._level_display(), ("", []), host)
+
+    @unittest.skipUnless(trayicon.available() and trayicon._rsvg(), "no cairo or librsvg")
+    def test_off_draws_the_symbol_for_qt_hosts(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".svg") as square:
+            square.write(SQUARE)
+            square.flush()
+            trayicon.pixmaps.cache_clear()
+            self.addCleanup(trayicon.pixmaps.cache_clear)
+            with unittest.mock.patch.object(trayicon, "symbol_file", return_value=square.name):
+                for host in ("kded6", "plasmashell", "lxqt-panel"):
+                    item = bare_tray(dict(self.STATUS, show_level=False), host)
+                    label, pixmaps = item._level_display()
+                    self.assertEqual(label, "", host)
+                    self.assertEqual([p[0] for p in pixmaps], list(trayicon.SIZES), host)
+                    for width, _, data in pixmaps:
+                        self.assertTrue(opaque(data, width), host)
+
+    def test_off_keeps_the_name_when_the_symbol_cannot_be_drawn(self):
+        self.assertEqual(trayicon.pixmaps("", "no-such-icon-symbolic", trayicon.WHITE, True), [])
 
     def test_label_next_to_the_icon_on_gnome(self):
         item = bare_tray(self.STATUS, "gnome-shell")

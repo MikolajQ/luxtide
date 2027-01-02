@@ -136,7 +136,8 @@ ikony. Plasma, XFCE, Cinnamon, LXQt, waybar i inne pokazują same ikony, i to
 kwadratowe, więc tam ikona i liczba dzielą kwadrat: symbol mały w lewym
 górnym rogu, liczba w prawym dolnym, w kolorze tekstu panelu Plasmy, a gdzie
 indziej białe z ciemną obwódką. Symbole są z GNOME (Adwaita), rysuje je
-librsvg; bez niej zostaje sama liczba.
+librsvg; bez niej zostaje sama liczba. Bez procentu Plasma i LXQt dostają tak
+samo narysowany sam symbol, bo ich motywy ikon mogą go nie mieć.
 
 **W Plasmie widżet na panelu** pokazuje je po gnome'owemu, obok siebie:
 prawy przycisk na panelu, *Dodaj elementy interfejsu…*, *Luxtide*.

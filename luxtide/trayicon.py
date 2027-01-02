@@ -14,6 +14,12 @@ it is there wherever luxtide is, and it has every name the tray uses, which
 Breeze and most other themes do not. librsvg draws it. Without either, or
 when the file is missing, the number fills the square alone.
 
+Without the number, a name would do, if the host's theme had it. Qt panels
+look only in the theme that is set and show a placeholder otherwise (LXQt with
+Breeze: a box with an exclamation mark), so they get the symbol drawn as well.
+GTK falls back to Adwaita by itself and recolours the symbol; there the name
+stays.
+
 The colour has to match the panel, which the host never tells us. Plasma's
 comes from its theme and colour scheme; anywhere else we draw white with a
 dark outline, readable on light and dark panels alike.
@@ -41,6 +47,15 @@ LABEL_HOSTS = ("gnome-shell", "ayatana-indica", "indicator-appli")
 def label_host(process):
     """Does the tray host owned by this process show text next to icons?"""
     return bool(process) and process.startswith(LABEL_HOSTS)
+
+
+# Hosts that do not fall back to Adwaita for a name their theme lacks.
+QT_HOSTS = ("kded", "plasmashell", "lxqt-panel")
+
+
+def qt_host(process):
+    """Does the tray host owned by this process need the symbol drawn?"""
+    return bool(process) and process.startswith(QT_HOSTS)
 
 
 def available():
@@ -232,7 +247,8 @@ def _fit_number(cr, text, width, height):
 
 def render(text, size, colour, outline, symbol=None):
     """One size: (width, height, ARGB32 bytes in network byte order). The
-    symbol is an SVG file, drawn in the corner; without it, the number alone."""
+    symbol is an SVG file, drawn in the corner; without it, the number alone.
+    Without text, the symbol fills the square; None if it cannot be drawn."""
     import cairo
 
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
@@ -245,6 +261,13 @@ def render(text, size, colour, outline, symbol=None):
     line = max(1.0, size / 12.0) if outline else 0.0
     margin = line + max(0.5, size / 44.0)
     corner = math.ceil(line)          # room for the symbol's outline
+    if not text:
+        mask = _symbol_mask(symbol, size - 2 * corner)
+        if mask is None:
+            return None
+        _paint_mask(cr, mask, corner, corner, colour, line and max(1.0, line * 0.55))
+        surface.flush()
+        return size, size, _network_argb(surface, size)
     mask = _symbol_mask(symbol, round(size * SYMBOL) - corner) if symbol else None
     if mask is None:
         # Two digits fill the height a panel gives its icons; three, the width.
@@ -312,12 +335,14 @@ def _network_argb(surface, size):
 @functools.lru_cache(maxsize=8)
 def pixmaps(text, icon, colour, outline):
     """Every size, for the a(iiay) IconPixmap property; [] without cairo.
-    The icon is a symbolic icon name shown with the number, or ""."""
+    The icon is a symbolic icon name shown with the number, or "". The text
+    may be empty: the symbol alone, [] when it cannot be drawn."""
     try:
         symbol = symbol_file(icon)
-        return [render(text, size, colour, outline, symbol) for size in SIZES]
+        drawn = [render(text, size, colour, outline, symbol) for size in SIZES]
+        return [] if None in drawn else drawn
     except ImportError:
         return []
     except Exception as failure:     # a broken font setup must not stop the daemon
-        log.warning("could not draw the level into the tray icon: %s", failure)
+        log.warning("could not draw the tray icon: %s", failure)
         return []

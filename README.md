@@ -195,7 +195,8 @@ and square ones, so there the icon and the number share the square: the
 symbol small in the top left corner, the number in the bottom right, in the
 colour of Plasma's panel text or, elsewhere, white with a dark outline. The
 symbols are GNOME's (Adwaita), drawn with librsvg; without it the number
-stands alone.
+stands alone. With the percentage off, Plasma and LXQt get the symbol drawn
+the same way, since their icon themes may lack it.
 
 **On Plasma, a panel widget** shows them the GNOME way, side by side: right
 click the panel, *Add Widgets…*, *Luxtide*. A click opens the controls
