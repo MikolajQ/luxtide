@@ -97,6 +97,15 @@ method = auto
 # yes = a change made with the brightness keys holds until the next phase.
 follow_manual = yes
 
+[software]
+# For a monitor that takes no DDC/CI commands: with method = software in its
+# [display:NAME] section the picture is darkened instead, by a see-through
+# black layer over the screen. Works on Wayland desktops with layer-shell
+# (labwc, sway, Hyprland, niri, Plasma), not on GNOME. The backlight stays as
+# it is, and so do the colours: gammastep and the like work alongside.
+# Percent of the picture's brightness left at level 1, 10-100.
+darkest = 40
+
 [keyboard]
 # The keyboard light of a laptop, where the system can control it (UPower).
 # yes = off by day, on at night at the level last set with the keys; a

@@ -164,6 +164,8 @@ class Output:
         elif (self.settings and self.settings.refresh_minutes and self.dimmed(level)
               and now - self.last_write >= self.settings.refresh_minutes * 60):
             reason = "refresh"
+        elif getattr(self.actuator, "stale", bool)():
+            reason = "lost"               # software dimming has to be set up again
         if reason is None or now < self.retry_after:
             return
         self.submit(target, reason=reason)

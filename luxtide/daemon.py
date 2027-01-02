@@ -24,6 +24,7 @@ from .backends import shell_state
 from .backends.backlight import (DESKTOP_NAMES, BacklightActuator, KernelNotify, _Bus,
                                  _ScaleStore, session_idle_ms)
 from .backends.ddc import DdcActuator
+from .backends.software import SoftwareActuator
 from .backends.keyboard import GSD, POWERDEVIL, KeyboardLight
 from .curve import Schedule
 from .idle import MUTTER, IdleMonitor
@@ -331,9 +332,12 @@ class Daemon:
         cfg = self.cfg
         found = {}
         connectors = displays.list_connectors()
+        for c in connectors:
+            if c.connected and not c.internal and cfg.display(c.key).method == "software":
+                found[c.key] = ("software", c, c.label, c.awake)
         if cfg.ddc.enabled:
             for c in connectors:
-                if not c.connected or c.internal or c.bus is None:
+                if not c.connected or c.internal or c.bus is None or c.key in found:
                     continue
                 if cfg.ddc.bus and str(c.bus) != cfg.ddc.bus.strip():
                     continue
@@ -348,10 +352,14 @@ class Daemon:
         for key in list(self.outputs):
             output = self.outputs[key]
             gone = key not in found
-            moved = (not gone and output.kind == "ddc"
-                     and found[key][1].bus != output.actuator.bus)
-            if gone or moved:
-                log.info("%s %s", output.label, "disconnected" if gone else "moved")
+            changed = not gone and output.kind != found[key][0]
+            moved = not gone and not changed and (
+                (output.kind == "ddc" and found[key][1].bus != output.actuator.bus)
+                or (output.kind == "software"
+                    and found[key][1].short != output.actuator.output))
+            if gone or moved or changed:
+                log.info("%s %s", output.label, "disconnected" if gone
+                         else "moved" if moved else "is driven another way now")
                 output.close()
                 del self.outputs[key]
 
@@ -362,6 +370,8 @@ class Daemon:
                 if kind == "ddc":
                     output.settings = cfg.ddc_for(key)
                     output.actuator.settings = output.settings
+                elif kind == "software":
+                    output.actuator.darkest = cfg.software_darkest
                 elif output.actuator.requested != cfg.backlight_method:
                     output.actuator.requested = cfg.backlight_method
                     self._reselect(output)
@@ -372,6 +382,10 @@ class Daemon:
                 # Found in sysfs, so a missing ddcutil would otherwise show
                 # only as writes that fail.
                 actuator.error = actuator.problem()
+            elif kind == "software":
+                settings = None
+                actuator = SoftwareActuator(thing.short, cfg.software_darkest,
+                                            dry_run=self.dry_run)
             else:
                 settings = None
                 actuator = BacklightActuator(thing, cfg.backlight_method, dry_run=self.dry_run)

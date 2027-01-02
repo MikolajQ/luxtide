@@ -243,6 +243,9 @@ def direct_outputs(cfg, ddc_only=False, bus=None):
         for c in connectors:
             if not c.connected or c.internal or c.bus is None:
                 continue
+            # Software dimming lasts only as long as the program doing it.
+            if bus is None and cfg.display(c.key).method == "software":
+                continue
             wanted = bus if bus is not None else (cfg.ddc.bus.strip() or None)
             if wanted is not None and str(c.bus) != str(wanted):
                 continue

@@ -38,6 +38,9 @@ class DdcSettings:
 # Ways to drive a laptop panel; see backends/backlight.py.
 METHODS = ("auto", "gnome-shell", "mutter", "kde", "logind", "sysfs")
 
+# Ways to drive an external monitor; see backends/ddc.py and software.py.
+DISPLAY_METHODS = ("ddc", "software")
+
 # Settings that a [display:...] section may override.
 DDC_OVERRIDABLE = ("sleep_multiplier", "retries", "repeats", "settle", "syslog",
                    "mccs", "skip_ddc_checks", "wake_burst", "refresh_minutes",
@@ -47,6 +50,7 @@ DDC_OVERRIDABLE = ("sleep_multiplier", "retries", "repeats", "settle", "syslog",
 @dataclasses.dataclass
 class DisplaySettings:
     enabled: bool = True
+    method: str = "ddc"                # external monitors: "ddc" or "software"
     offset: int = 0                    # added to the common level, in percent points
     minimum: int = MIN_LEVEL
     maximum: int = MAX_LEVEL
@@ -96,6 +100,8 @@ class Config:
     backlight_device: str = ""
     backlight_method: str = "auto"     # auto, gnome-shell, mutter, kde, logind, sysfs
     backlight_follow_manual: bool = True
+    # [software]
+    software_darkest: int = 40         # % of the picture's brightness left at level 1
     # [keyboard]
     keyboard_enabled: bool = False     # off by day, on at night
     keyboard_schedule: str = "sun"     # "sun" or "hours"
@@ -302,7 +308,7 @@ def parse(text, origin="config.ini"):
     except configparser.Error as error:
         raise ConfigError(f"{origin}: {error}") from None
     for section in ("location", "levels", "schedule", "weather", "ddc",
-                    "backlight", "keyboard", "tray", "legacy"):
+                    "backlight", "software", "keyboard", "tray", "legacy"):
         if not parser.has_section(section):
             parser.add_section(section)
     r = _Reader(parser, origin)
@@ -364,6 +370,8 @@ def parse(text, origin="config.ini"):
     cfg.backlight_follow_manual = r.boolean("backlight", "follow_manual",
                                             cfg.backlight_follow_manual)
 
+    cfg.software_darkest = r.integer("software", "darkest", cfg.software_darkest, 10, 100)
+
     cfg.keyboard_enabled = r.boolean("keyboard", "enabled", cfg.keyboard_enabled)
     cfg.keyboard_schedule = r.choice("keyboard", "schedule", cfg.keyboard_schedule,
                                      ("sun", "hours"))
@@ -401,6 +409,7 @@ def parse(text, origin="config.ini"):
                 origin=origin, section=section))
         display = DisplaySettings()
         display.enabled = r.boolean(section, "enabled", True)
+        display.method = r.choice(section, "method", display.method, DISPLAY_METHODS)
         display.offset = r.integer(section, "offset", 0, -99, 99)
         display.minimum = r.integer(section, "minimum", MIN_LEVEL, MIN_LEVEL, MAX_LEVEL)
         display.maximum = r.integer(section, "maximum", MAX_LEVEL, MIN_LEVEL, MAX_LEVEL)
@@ -563,6 +572,15 @@ method = {cfg.backlight_method}
 # yes = a change made with the brightness keys holds until the next phase.
 follow_manual = {_num(cfg.backlight_follow_manual)}
 
+[software]
+# For a monitor that takes no DDC/CI commands: with method = software in its
+# [display:NAME] section the picture is darkened instead, by a see-through
+# black layer over the screen. Works on Wayland desktops with layer-shell
+# (labwc, sway, Hyprland, niri, Plasma), not on GNOME. The backlight stays as
+# it is, and so do the colours: gammastep and the like work alongside.
+# Percent of the picture's brightness left at level 1, 10-100.
+darkest = {cfg.software_darkest}
+
 [keyboard]
 # The keyboard light of a laptop, where the system can control it (UPower).
 # yes = off by day, on at night at the level last set with the keys; a
@@ -602,6 +620,8 @@ pause_presets = {presets}
         lines = [f"\n[display:{key}]"]
         if not display.enabled:
             lines.append("enabled = no")
+        if display.method != "ddc":
+            lines.append(f"method = {display.method}")
         if display.offset:
             lines.append(f"offset = {display.offset}")
         if display.minimum != MIN_LEVEL:

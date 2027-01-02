@@ -223,6 +223,27 @@ repeats = 3
 wake_burst = yes
 ```
 
+### Monitors without DDC/CI
+
+Some monitors ignore DDC/CI, older ones in particular: `luxtide status` then
+keeps showing the display as failed. On Wayland desktops with layer-shell
+(labwc, sway, Hyprland, niri, Plasma; not GNOME) Luxtide can darken the
+picture instead, with a see-through black layer over the screen:
+
+```ini
+[software]
+darkest = 40
+
+[display:GSM-L1753S]
+method = software
+```
+
+The backlight stays as it is, so black gets no darker, and the layer shows in
+screenshots. Level 1 leaves `darkest` percent of the picture's brightness and
+not 1 %, which would be a black screen. The colours are left alone, so
+gammastep or wlsunset can set their temperature at the same time; only leave
+the brightness to Luxtide.
+
 ## Location
 
 The sun needs little precision: a kilometre east or west moves sunrise by
